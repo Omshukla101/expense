@@ -70,26 +70,28 @@ async function loginUser(req, res) {
 
         const normalizedEmail = email.trim().toLowerCase();
 
-        // Find existing user
+        // Find user by email
         const existingUser = await User.findOne({
             where: { email: normalizedEmail }
         });
 
+        // Email not found
         if (!existingUser) {
-            return res.status(401).json({
-                message: "Invalid email or password"
+            return res.status(404).json({
+                message: "Email not found. Please signup."
             });
         }
 
-        // Compare password
+        // Check password
         if (existingUser.password !== password) {
             return res.status(401).json({
-                message: "Invalid email or password"
+                message: "Wrong password!"
             });
         }
 
+        // Login successful
         return res.status(200).json({
-            message: "Login successful",
+            message: "You are logged in successfully!",
             user: {
                 id: existingUser.id,
                 name: existingUser.name,
@@ -105,7 +107,6 @@ async function loginUser(req, res) {
         });
     }
 }
-
 module.exports = {
     createuser,
     loginUser

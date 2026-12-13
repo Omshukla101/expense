@@ -36,6 +36,7 @@ signupForm.addEventListener("submit", async function(event) {
         });
 
         signupMessage.textContent = response.data.message;
+        alert(response.data.message);
 
         signupForm.reset();
 
@@ -45,7 +46,7 @@ signupForm.addEventListener("submit", async function(event) {
 
             signupMessage.textContent =
                 "User already exists. Please login.";
-
+          alert( "User already exists. Please login.");
             // Open login form
             loginSection.hidden = false;
 
@@ -56,6 +57,7 @@ signupForm.addEventListener("submit", async function(event) {
 
             signupMessage.textContent =
                 error.response?.data?.message || "Signup failed";
+                alert("Signup failed");
         }
     }
 });
@@ -77,6 +79,7 @@ loginForm.addEventListener("submit", async function(event) {
         });
 
         loginMessage.textContent = response.data.message;
+        alert(response.data.message);
 
         const user = response.data.user;
 

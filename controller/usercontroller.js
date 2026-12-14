@@ -83,12 +83,18 @@ async function loginUser(req, res) {
         }
 
         // Check password
+
+           if(!existingUser.password){
+         return res.status(404).json({
+                message: "password not found"
+         });
+        }
         if (existingUser.password !== password) {
             return res.status(401).json({
                 message: "Wrong password!"
             });
         }
-
+    
         // Login successful
         return res.status(200).json({
             message: "You are logged in successfully!",

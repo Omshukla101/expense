@@ -1,7 +1,7 @@
 
 const User = require("../utils/userutil");
 const bcrypt = require("bcrypt");
-
+const jwt = require("jsonwebtoken");
 // ================= SIGNUP =================
 
 async function createuser(req, res) {
@@ -176,16 +176,26 @@ async function loginUser(req, res) {
         }
 
         // 7. Login success
-        return res.status(200).json({
-            success: true,
-            message: "Login successful",
-            user: {
-                id: existingUser.id,
-                name: existingUser.name,
-                email: existingUser.email
-            }
-        });
+       const token = jwt.sign(
+    {
+        userId: existingUser.id
+    },
+    process.env.JWT_SECRET,
+    {
+        expiresIn: "1h"
+    }
+);
 
+return res.status(200).json({
+    success: true,
+    message: "Login successful",
+    token,
+    user: {
+        id: existingUser.id,
+        name: existingUser.name,
+        email: existingUser.email
+    }
+});
     } catch (error) {
         console.error("LOGIN ERROR:", error);
 

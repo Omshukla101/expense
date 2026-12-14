@@ -21,7 +21,9 @@ async function createExpense(req, res) {
         const newExpense = await Expense.create({
             expenseamount: Number(expenseamount),
             description: description.trim(),
-            category: category.trim()
+            category: category.trim(),
+
+            userId: req.user.id
         });
 
         return res.status(201).json({
@@ -43,9 +45,11 @@ async function createExpense(req, res) {
 async function getAllExpenses(req, res) {
     try {
         const expenses = await Expense.findAll({
+            where: {
+                userId: req.user.id
+            },
             order: [["createdAt", "DESC"]]
         });
-
         return res.status(200).json({
             message: "Expenses fetched successfully",
             expenses
@@ -64,9 +68,14 @@ async function getAllExpenses(req, res) {
 // GET SINGLE EXPENSE
 async function getExpenseById(req, res) {
     try {
-        const { id } = req.params;
+        
 
-        const expense = await Expense.findByPk(id);
+       const expense = await Expense.findOne({
+    where: {
+        id: req.params.id,
+        userId: req.user.id
+    }
+});
 
         if (!expense) {
             return res.status(404).json({
@@ -93,7 +102,12 @@ async function updateExpense(req, res) {
     try {
         const { id } = req.params;
 
-        const expense = await Expense.findByPk(id);
+      const expense = await Expense.findOne({
+    where: {
+        id: req.params.id,
+        userId: req.user.id
+    }
+});
 
         if (!expense) {
             return res.status(404).json({
@@ -157,7 +171,20 @@ async function deleteExpense(req, res) {
     try {
         const { id } = req.params;
 
-        const expense = await Expense.findByPk(id);
+     const expense = await Expense.findOne({
+    where: {
+        id: req.params.id,
+        userId: req.user.id
+    }
+});
+
+if (!expense) {
+    return res.status(404).json({
+        message: "Expense not found"
+    });
+}
+
+await expense.destroy();
 
         if (!expense) {
             return res.status(404).json({

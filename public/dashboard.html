@@ -1,83 +1,31 @@
+<h1>Expense Tracker</h1>
 
-const API_URL = "http://localhost:3000";
+<button type="button" id="logoutBtn">Logout</button>
 
-const expenseForm = document.getElementById("expenseForm");
-const expenseList = document.getElementById("listOfExpence");
+<form id="expenseForm">
 
-// DISPLAY EXPENSES
-async function getExpenses() {
-    try {
-        const response = await axios.get(`${API_URL}/api/expenses`);
+    <label for="expenceamount">Expense Amount:</label>
+    <input type="number" id="expenceamount" required>
 
-        const expenses = response.data.expenses;
+    <label for="description">Description:</label>
+    <input type="text" id="description" required>
 
-        // Clear previous list
-        expenseList.innerHTML = "";
+    <label for="category">Category:</label>
 
-        if (expenses.length === 0) {
-            expenseList.textContent = "No expenses found";
-            return;
-        }
+    <select id="category" required>
+        <option value="fuel">Fuel</option>
+        <option value="food">Food</option>
+        <option value="electricity">Electricity</option>
+        <option value="movie">Movie</option>
+    </select>
 
-        // Display all expenses
-        expenses.forEach((expense) => {
-            const li = document.createElement("li");
+    <button type="submit">Add Expense</button>
 
-            li.textContent =
-                `${expense.expenseamount} - ${expense.description} - ${expense.category}`;
+</form>
 
-            expenseList.appendChild(li);
-        });
+<h2>Your Expenses</h2>
 
-    } catch (error) {
-        console.log("GET EXPENSE ERROR:", error);
-        alert("Unable to fetch expenses");
-    }
-}
+<ul id="listOfExpence"></ul>
 
-
-// CREATE EXPENSE
-expenseForm.addEventListener("submit", async function(event) {
-    event.preventDefault();
-
-    const expenseamount = Number(
-        document.getElementById("expenceamount").value
-    );
-
-    const description =
-        document.getElementById("description").value;
-
-    const category =
-        document.getElementById("category").value;
-
-    try {
-        const response = await axios.post(
-            `${API_URL}/api/expenses`,
-            {
-                expenseamount,
-                description,
-                category
-            }
-        );
-
-        alert(response.data.message);
-
-        // Clear form
-        expenseForm.reset();
-
-        // Refresh expense list
-        await getExpenses();
-
-    } catch (error) {
-        console.log("CREATE EXPENSE ERROR:", error);
-
-        alert(
-            error.response?.data?.message ||
-            "Failed to add expense"
-        );
-    }
-});
-
-
-// LOAD EXPENSES WHEN PAGE OPENS
-getExpenses();
+<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+<script src="dashboard.js"></script>

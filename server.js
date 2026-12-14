@@ -1,10 +1,14 @@
 const app=require("./app")
 const db=require("./database/db")
-
+require("dotenv").config();
 
 
 async  function startServer(){
     try {
+
+       if (!process.env.JWT_SECRET) {
+            throw new Error("JWT_SECRET missing in .env");
+        }
         await db.authenticate();
         console.log("MySQL connected succesfully");
 

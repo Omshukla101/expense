@@ -2,42 +2,89 @@
 const User = require("../utils/userutil");
 const bcrypt = require("bcrypt");
 
-// SIGNUP
+// ================= SIGNUP =================
+
 async function createuser(req, res) {
     try {
         const { name, email, password } = req.body || {};
 
+        // 1. Check required fields
         if (!name || !email || !password) {
             return res.status(400).json({
-                message: "Name, email and password required"
+                success: false,
+                message: "Name, email and password are required"
             });
         }
 
+        // 2. Validate data types
+        if (
+            typeof name !== "string" ||
+            typeof email !== "string" ||
+            typeof password !== "string"
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid input types"
+            });
+        }
+
+        // 3. Normalize input
+        const normalizedName = name.trim();
         const normalizedEmail = email.trim().toLowerCase();
 
-        // Check existing user
+        if (!normalizedName || !normalizedEmail) {
+            return res.status(400).json({
+                success: false,
+                message: "Name and email cannot be empty"
+            });
+        }
+
+        // 4. Validate email
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (!emailRegex.test(normalizedEmail)) {
+            return res.status(400).json({
+                success: false,
+                message: "Please enter a valid email"
+            });
+        }
+
+        // 5. Validate password
+        if (password.length < 8) {
+            return res.status(400).json({
+                success: false,
+                message: "Password must be at least 8 characters"
+            });
+        }
+
+        // 6. Check existing user
         const existingUser = await User.findOne({
-            where: { email: normalizedEmail }
+            where: {
+                email: normalizedEmail
+            }
         });
 
         if (existingUser) {
             return res.status(409).json({
+                success: false,
                 message: "User already exists. Please login."
             });
         }
 
-        // Hash password
+        // 7. Hash password
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        // Create user
+        // 8. Create user
         const newUser = await User.create({
-            name,
+            name: normalizedName,
             email: normalizedEmail,
             password: hashedPassword
         });
 
+        // 9. Send response
         return res.status(201).json({
-            message: "User created successfully",
+            success: true,
+            message: "User registered successfully",
             user: {
                 id: newUser.id,
                 name: newUser.name,
@@ -50,42 +97,72 @@ async function createuser(req, res) {
 
         if (error.name === "SequelizeUniqueConstraintError") {
             return res.status(409).json({
-                message: "User already exists. Please login."
+                success: false,
+                message: "Email already registered"
             });
         }
 
         return res.status(500).json({
+            success: false,
             message: "Internal server error"
         });
     }
 }
 
 
-// LOGIN
+// ================= LOGIN =================
+
 async function loginUser(req, res) {
     try {
         const { email, password } = req.body || {};
 
+        // 1. Check required fields
         if (!email || !password) {
             return res.status(400).json({
-                message: "Email and password required"
+                success: false,
+                message: "Email and password are required"
             });
         }
 
+        // 2. Validate data types
+        if (
+            typeof email !== "string" ||
+            typeof password !== "string"
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid input types"
+            });
+        }
+
+        // 3. Normalize email
         const normalizedEmail = email.trim().toLowerCase();
 
-        // Find existing user
+        // 4. Validate email
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (!emailRegex.test(normalizedEmail)) {
+            return res.status(400).json({
+                success: false,
+                message: "Please enter a valid email"
+            });
+        }
+
+        // 5. Find user
         const existingUser = await User.findOne({
-            where: { email: normalizedEmail }
+            where: {
+                email: normalizedEmail
+            }
         });
 
         if (!existingUser) {
-            return res.status(404).json({
-                message: "Email not found. Please signup."
+            return res.status(401).json({
+                success: false,
+                message: "Invalid email or password"
             });
         }
 
-        // Compare password
+        // 6. Compare password
         const isPasswordCorrect = await bcrypt.compare(
             password,
             existingUser.password
@@ -93,12 +170,15 @@ async function loginUser(req, res) {
 
         if (!isPasswordCorrect) {
             return res.status(401).json({
-                message: "Wrong password!"
+                success: false,
+                message: "Invalid email or password"
             });
         }
 
+        // 7. Login success
         return res.status(200).json({
-            message: "You are logged in successfully!",
+            success: true,
+            message: "Login successful",
             user: {
                 id: existingUser.id,
                 name: existingUser.name,
@@ -110,10 +190,14 @@ async function loginUser(req, res) {
         console.error("LOGIN ERROR:", error);
 
         return res.status(500).json({
+            success: false,
             message: "Internal server error"
         });
     }
 }
+
+
+// ================= EXPORT =================
 
 module.exports = {
     createuser,

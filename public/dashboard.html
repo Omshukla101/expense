@@ -1,0 +1,83 @@
+
+const API_URL = "http://localhost:3000";
+
+const expenseForm = document.getElementById("expenseForm");
+const expenseList = document.getElementById("listOfExpence");
+
+// DISPLAY EXPENSES
+async function getExpenses() {
+    try {
+        const response = await axios.get(`${API_URL}/api/expenses`);
+
+        const expenses = response.data.expenses;
+
+        // Clear previous list
+        expenseList.innerHTML = "";
+
+        if (expenses.length === 0) {
+            expenseList.textContent = "No expenses found";
+            return;
+        }
+
+        // Display all expenses
+        expenses.forEach((expense) => {
+            const li = document.createElement("li");
+
+            li.textContent =
+                `${expense.expenseamount} - ${expense.description} - ${expense.category}`;
+
+            expenseList.appendChild(li);
+        });
+
+    } catch (error) {
+        console.log("GET EXPENSE ERROR:", error);
+        alert("Unable to fetch expenses");
+    }
+}
+
+
+// CREATE EXPENSE
+expenseForm.addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    const expenseamount = Number(
+        document.getElementById("expenceamount").value
+    );
+
+    const description =
+        document.getElementById("description").value;
+
+    const category =
+        document.getElementById("category").value;
+
+    try {
+        const response = await axios.post(
+            `${API_URL}/api/expenses`,
+            {
+                expenseamount,
+                description,
+                category
+            }
+        );
+
+        alert(response.data.message);
+
+        // Clear form
+        expenseForm.reset();
+
+        // Refresh expense list
+        await getExpenses();
+
+    } catch (error) {
+        console.log("CREATE EXPENSE ERROR:", error);
+
+        alert(
+            error.response?.data?.message ||
+            "Failed to add expense"
+        );
+    }
+});
+
+
+// LOAD EXPENSES WHEN PAGE OPENS
+getExpenses();

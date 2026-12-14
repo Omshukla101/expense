@@ -1,14 +1,14 @@
 
 const express = require("express");
-const app = express();
 const path = require("path");
 
+const app = express();
+
 const userrouter = require("./router/userRouter");
+const expenseRouter = require("./router/expenseRouter");
 
-// Middleware: JSON data parse karna
+// Middleware
 app.use(express.json());
-
-// Form data parse karna
 app.use(express.urlencoded({ extended: true }));
 
 // Static files
@@ -16,5 +16,6 @@ app.use(express.static(path.join(__dirname, "public")));
 
 // Routes
 app.use("/", userrouter);
+app.use("/api/expenses", expenseRouter);
 
 module.exports = app;

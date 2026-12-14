@@ -1,27 +1,25 @@
 const { DataTypes } = require("sequelize");
-const db=require("../database/db");
+const db = require("../database/db");
 
-
-const user= db.define('user',{
-    id:{
-        type:DataTypes.INTEGER,
-        primaryKey:true,
-        autoIncrement:true
-
+const User = db.define("user", {
+    id: {
+        type: DataTypes.INTEGER,
+        primaryKey: true,
+        autoIncrement: true
     },
-    name:{
-        type:DataTypes.STRING,
-        allowNull:false
-    },
-    email: {
+    name: {
         type: DataTypes.STRING,
         allowNull: false
     },
-    password:{
-        type:DataTypes.INTEGER,
-        allowNull:false
+    email: {
+        type: DataTypes.STRING,
+        allowNull: false,
+        unique: true
+    },
+    password: {
+        type: DataTypes.STRING(255),
+        allowNull: false
     }
-
 });
 
-module.exports=user;
+module.exports = User;

@@ -1,5 +1,6 @@
 
 const User = require("../utils/userutil");
+const bcrypt = require("bcrypt");
 
 // SIGNUP
 async function createuser(req, res) {
@@ -25,11 +26,14 @@ async function createuser(req, res) {
             });
         }
 
-        // Create new user
+        // Hash password
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        // Create user
         const newUser = await User.create({
             name,
             email: normalizedEmail,
-            password
+            password: hashedPassword
         });
 
         return res.status(201).json({
@@ -70,32 +74,29 @@ async function loginUser(req, res) {
 
         const normalizedEmail = email.trim().toLowerCase();
 
-        // Find user by email
+        // Find existing user
         const existingUser = await User.findOne({
             where: { email: normalizedEmail }
         });
 
-        // Email not found
         if (!existingUser) {
             return res.status(404).json({
                 message: "Email not found. Please signup."
             });
         }
 
-        // Check password
+        // Compare password
+        const isPasswordCorrect = await bcrypt.compare(
+            password,
+            existingUser.password
+        );
 
-           if(!existingUser.password){
-         return res.status(404).json({
-                message: "password not found"
-         });
-        }
-        if (existingUser.password !== password) {
+        if (!isPasswordCorrect) {
             return res.status(401).json({
                 message: "Wrong password!"
             });
         }
-    
-        // Login successful
+
         return res.status(200).json({
             message: "You are logged in successfully!",
             user: {
@@ -113,6 +114,7 @@ async function loginUser(req, res) {
         });
     }
 }
+
 module.exports = {
     createuser,
     loginUser

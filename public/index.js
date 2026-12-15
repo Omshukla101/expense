@@ -1,5 +1,5 @@
 
-const API_URL = "http://localhost:3000";
+const API_URL = window.location.origin;
 
 // HTML elements
 const signupForm = document.getElementById("signupForm");
@@ -10,7 +10,13 @@ const loginSection = document.getElementById("loginSection");
 const signupMessage = document.getElementById("signupMessage");
 const loginMessage = document.getElementById("loginMessage");
 
+const paymentBtn = document.getElementById("paymentBtn");
 
+if (paymentBtn) {
+    paymentBtn.addEventListener("click", () => {
+        window.location.href = "payment.html";
+    });
+}
 // Show login form
 document.getElementById("showLogin").addEventListener("click", () => {
     loginSection.hidden = false;
@@ -76,6 +82,11 @@ loginForm.addEventListener("submit", async function(event) {
             email,
             password
         });
+
+        localStorage.setItem("token", response.data.token);
+        if (response.data.user) {
+            localStorage.setItem("user", JSON.stringify(response.data.user));
+        }
 
         alert(response.data.message);
 

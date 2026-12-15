@@ -1,11 +1,13 @@
-
 const express = require("express");
 const router = express.Router();
-const authenticateToken =require("../middleware/auth");
+
+const authenticateToken = require("../middleware/auth");
 const expenseController = require("../controller/expenseController");
 
-// CREATE
+// Apply authentication to all routes
 router.use(authenticateToken);
+
+// CREATE
 router.post("/", expenseController.createExpense);
 
 // GET ALL

@@ -1,5 +1,5 @@
 
-const API_URL = "http://localhost:3000";
+const API_URL = window.location.origin;
 
 const expenseForm = document.getElementById("expenseForm");
 const expenseList = document.getElementById("listOfExpence");
@@ -9,7 +9,7 @@ const token = localStorage.getItem("token");
 
 // Check whether user is logged in
 if (!token) {
-    window.location.href = "/login.html";
+    window.location.href = "/index.html";
 }
 
 // Send JWT in every expense API request
@@ -25,7 +25,8 @@ function getAuthConfig() {
 function handleError(error) {
     if (error.response?.status === 401) {
         localStorage.removeItem("token");
-        window.location.href = "/login.html";
+        localStorage.removeItem("user");
+        window.location.href = "/index.html";
         return true;
     }
 
@@ -181,6 +182,17 @@ async function deleteExpense(id) {
 }
 
 
+// ================= PAYMENT =================
+
+const paymentButton = document.getElementById("paymentBtn");
+
+if (paymentButton) {
+    paymentButton.addEventListener("click", function() {
+        window.location.href = "/payment.html";
+    });
+}
+
+
 // ================= LOGOUT =================
 
 const logoutButton = document.getElementById("logoutBtn");
@@ -190,8 +202,9 @@ if (logoutButton) {
     logoutButton.addEventListener("click", function() {
 
         localStorage.removeItem("token");
+        localStorage.removeItem("user");
 
-        window.location.href = "/login.html";
+        window.location.href = "/index.html";
 
     });
 }

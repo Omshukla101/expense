@@ -8,10 +8,15 @@ async function createExpense(req, res) {
 
         if (
             expenseamount === undefined ||
+            expenseamount === null ||
+            typeof expenseamount === "boolean" ||
+            String(expenseamount).trim() === "" ||
             !Number.isFinite(Number(expenseamount)) ||
             Number(expenseamount) <= 0 ||
-            !description?.trim() ||
-            !category?.trim()
+            typeof description !== "string" ||
+            !description.trim() ||
+            typeof category !== "string" ||
+            !category.trim()
         ) {
             return res.status(400).json({
                 message: "Valid amount, description and category required"
@@ -119,7 +124,10 @@ async function updateExpense(req, res) {
 
         if (
             expenseamount !== undefined &&
-            (!Number.isFinite(Number(expenseamount)) ||
+            (expenseamount === null ||
+                typeof expenseamount === "boolean" ||
+                String(expenseamount).trim() === "" ||
+                !Number.isFinite(Number(expenseamount)) ||
                 Number(expenseamount) <= 0)
         ) {
             return res.status(400).json({
@@ -127,13 +135,13 @@ async function updateExpense(req, res) {
             });
         }
 
-        if (description !== undefined && !description.trim()) {
+        if (description !== undefined && (typeof description !== "string" || !description.trim())) {
             return res.status(400).json({
                 message: "Description cannot be empty"
             });
         }
 
-        if (category !== undefined && !category.trim()) {
+        if (category !== undefined && (typeof category !== "string" || !category.trim())) {
             return res.status(400).json({
                 message: "Category cannot be empty"
             });
@@ -169,22 +177,12 @@ async function updateExpense(req, res) {
 // DELETE EXPENSE
 async function deleteExpense(req, res) {
     try {
-        const { id } = req.params;
-
-     const expense = await Expense.findOne({
-    where: {
-        id: req.params.id,
-        userId: req.user.id
-    }
-});
-
-if (!expense) {
-    return res.status(404).json({
-        message: "Expense not found"
-    });
-}
-
-await expense.destroy();
+        const expense = await Expense.findOne({
+            where: {
+                id: req.params.id,
+                userId: req.user.id
+            }
+        });
 
         if (!expense) {
             return res.status(404).json({

@@ -1,106 +1,301 @@
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Expense Tracker</title>
-
-    <style>
-        .premium-box {
-            padding: 15px;
-            margin: 15px 0;
-            background: #e6fff0;
-            border: 1px solid #20a464;
-            border-radius: 8px;
-            color: #08783d;
-        }
-
-        .leaderboard {
-            margin-top: 25px;
-        }
-
-        .leaderboard li {
-            padding: 10px;
-            margin-bottom: 8px;
-            background: #f2f2f2;
-        }
-
-        .message {
-            margin: 10px 0;
-        }
-    </style>
 
     <!-- Cashfree SDK -->
     <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 900px;
+            margin: 30px auto;
+            padding: 20px;
+            background: #f8fafc;
+            color: #222;
+        }
+
+        h1, h2 {
+            margin-bottom: 15px;
+        }
+
+        button {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 6px;
+            background: #2563eb;
+            color: white;
+            cursor: pointer;
+            margin: 5px 3px;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        input, select {
+            display: block;
+            width: 100%;
+            max-width: 400px;
+            padding: 10px;
+            margin: 8px 0 15px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        .premium-box {
+            background: #e6fff0;
+            border: 1px solid #20a464;
+            color: #08783d;
+            padding: 18px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }
+
+        .section {
+            background: white;
+            padding: 20px;
+            margin-top: 20px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+        }
+
+        .expense-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px;
+            margin: 10px 0;
+            background: #f1f5f9;
+            border-radius: 6px;
+        }
+
+        .expense-details {
+            overflow-wrap: anywhere;
+        }
+
+        .delete-btn {
+            background: #dc2626;
+            flex-shrink: 0;
+        }
+
+        .logout-btn {
+            background: #475569;
+        }
+
+        .leaderboard-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        .leaderboard-table th,
+        .leaderboard-table td {
+            padding: 12px;
+            border: 1px solid #ddd;
+            text-align: left;
+        }
+
+        .leaderboard-table th {
+            background: #e2e8f0;
+        }
+
+        .leaderboard-table tr:nth-child(even) {
+            background: #f8fafc;
+        }
+
+        .message {
+            margin: 12px 0;
+            font-weight: 500;
+        }
+
+        .success {
+            color: #08783d;
+        }
+
+        .error {
+            color: #dc2626;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                margin: 10px auto;
+                padding: 12px;
+            }
+
+            .expense-item {
+                align-items: flex-start;
+            }
+
+            .leaderboard-table th,
+            .leaderboard-table td {
+                padding: 8px;
+                font-size: 13px;
+            }
+        }
+    </style>
 </head>
 
 <body>
 
     <h1>Expense Tracker</h1>
 
-    <!-- Premium Status -->
-    <div id="premiumBanner" class="premium-box" hidden>
+    <!-- PREMIUM STATUS -->
+    <section id="premiumBanner" class="premium-box" hidden>
+
         <h2>👑 You are a Premium User!</h2>
-        <p>Enjoy all premium features.</p>
-    </div>
 
-    <button type="button" id="paymentBtn">
-        Upgrade to Premium (₹1 Test Payment)
-    </button>
-
-    <p id="paymentMessage" class="message"></p>
-
-    <button type="button" id="logoutBtn">Logout</button>
-
-    <hr>
-
-    <!-- Expense Form -->
-    <form id="expenseForm">
-
-        <label for="expenceamount">Expense Amount:</label>
-        <input type="number" id="expenceamount" required>
-
-        <label for="description">Description:</label>
-        <input type="text" id="description" required>
-
-        <label for="category">Category:</label>
-
-        <select id="category" required>
-            <option value="fuel">Fuel</option>
-            <option value="food">Food</option>
-            <option value="electricity">Electricity</option>
-            <option value="movie">Movie</option>
-        </select>
-
-        <button type="submit">Add Expense</button>
-
-    </form>
-
-    <h2>Your Expenses</h2>
-    <ul id="listOfExpence"></ul>
-
-    <hr>
-
-    <!-- Leaderboard -->
-    <div id="leaderboardLocked">
-        <h2>🏆 Expense Leaderboard</h2>
-        <p>Upgrade to Premium to view the leaderboard.</p>
-    </div>
-
-    <section id="leaderboardSection" class="leaderboard" hidden>
-
-        <h2>🏆 Expense Leaderboard</h2>
-        <p>Users ranked by their total recorded expenses.</p>
-
-        <ol id="leaderboardList"></ol>
-
-        <p id="leaderboardMessage"></p>
+        <p>
+            Your Premium account is active.
+            Enjoy your premium experience.
+        </p>
 
     </section>
 
+    <!-- PAYMENT SECTION -->
+    <section class="section">
+
+        <h2>Upgrade Your Account</h2>
+
+        <p>Become a Premium User and unlock premium features.</p>
+
+        <button type="button" id="paymentBtn">
+            Upgrade to Premium - ₹1 Test Payment
+        </button>
+
+        <p id="paymentMessage" class="message"></p>
+
+    </section>
+
+    <!-- LOGOUT -->
+    <button type="button" id="logoutBtn" class="logout-btn">
+        Logout
+    </button>
+
+    <hr>
+
+    <!-- ADD EXPENSE -->
+    <section class="section">
+
+        <h2>Add New Expense</h2>
+
+        <form id="expenseForm">
+
+            <label for="expenceamount">
+                Expense Amount:
+            </label>
+
+            <input
+                type="number"
+                id="expenceamount"
+                min="0.01"
+                step="0.01"
+                required
+            >
+
+            <label for="description">
+                Description:
+            </label>
+
+            <input
+                type="text"
+                id="description"
+                required
+            >
+
+            <label for="category">
+                Category:
+            </label>
+
+            <select id="category" required>
+
+                <option value="fuel">Fuel</option>
+                <option value="food">Food</option>
+                <option value="electricity">Electricity</option>
+                <option value="movie">Movie</option>
+
+            </select>
+
+            <button type="submit" id="addExpenseBtn">
+                Add Expense
+            </button>
+
+        </form>
+
+    </section>
+
+    <!-- YOUR EXPENSES -->
+    <section class="section">
+
+        <h2>Your Expenses</h2>
+
+        <ul id="listOfExpence"></ul>
+
+        <p id="expenseMessage" class="message"></p>
+
+    </section>
+
+    <!-- LEADERBOARD -->
+    <section class="section">
+
+        <h2>🏆 Expense Leaderboard</h2>
+
+        <p>
+            See how your total expenses compare with other users.
+        </p>
+
+        <button type="button" id="showLeaderboardBtn">
+            Show Leaderboard
+        </button>
+
+        <div id="leaderboardSection" hidden>
+
+            <table class="leaderboard-table">
+
+                <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>User Name</th>
+                        <th>Total Expenses</th>
+                    </tr>
+                </thead>
+
+                <tbody id="leaderboardList"></tbody>
+
+            </table>
+
+            <p id="leaderboardMessage" class="message"></p>
+
+        </div>
+
+    </section>
+
+    <!-- Axios -->
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+
+    <!-- Dashboard JavaScript -->
     <script src="dashboard.js"></script>
 
 </body>
+
 </html>

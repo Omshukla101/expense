@@ -1,86 +1,97 @@
 
-const Expense = require("../utils/expenseutil");
+const sequelize = require("../database/db");
 
-// CREATE EXPENSE
-async function createExpense(req, res) {
+const Expense = require("../utils/expenseutil");
+const User = require("../utils/userutil");
+
+
+// ================= CREATE EXPENSE =================
+
+exports.createExpense = async (req, res) => {
     try {
-        const { expenseamount, description, category } = req.body || {};
+        const { expenseamount, description, category } = req.body;
+
+        if (!req.user?.id) {
+            return res.status(401).json({
+                message: "Please login first"
+            });
+        }
+
+        const amount = Number(expenseamount);
 
         if (
-            expenseamount === undefined ||
-            expenseamount === null ||
-            typeof expenseamount === "boolean" ||
-            String(expenseamount).trim() === "" ||
-            !Number.isFinite(Number(expenseamount)) ||
-            Number(expenseamount) <= 0 ||
+            !Number.isFinite(amount) ||
+            amount <= 0 ||
             typeof description !== "string" ||
             !description.trim() ||
             typeof category !== "string" ||
             !category.trim()
         ) {
             return res.status(400).json({
-                message: "Valid amount, description and category required"
+                message: "Please enter valid expense details"
             });
         }
 
-        const newExpense = await Expense.create({
-            expenseamount: Number(expenseamount),
+        const expense = await Expense.create({
+            expenseamount: amount,
             description: description.trim(),
             category: category.trim(),
-
             userId: req.user.id
         });
 
         return res.status(201).json({
             message: "Expense added successfully",
-            expense: newExpense
+            expense
         });
 
     } catch (error) {
         console.error("CREATE EXPENSE ERROR:", error);
 
         return res.status(500).json({
-            message: "Internal server error"
+            message: "Failed to create expense"
         });
     }
-}
+};
 
 
-// GET ALL EXPENSES
-async function getAllExpenses(req, res) {
+// ================= GET ALL EXPENSES =================
+
+exports.getAllExpenses = async (req, res) => {
     try {
         const expenses = await Expense.findAll({
             where: {
                 userId: req.user.id
             },
-            order: [["createdAt", "DESC"]]
+            order: [
+                ["createdAt", "DESC"]
+            ]
         });
+
         return res.status(200).json({
             message: "Expenses fetched successfully",
             expenses
         });
 
     } catch (error) {
-        console.error("GET EXPENSE ERROR:", error);
+        console.error("GET EXPENSES ERROR:", error);
 
         return res.status(500).json({
-            message: "Internal server error"
+            message: "Failed to fetch expenses"
         });
     }
-}
+};
 
 
-// GET SINGLE EXPENSE
-async function getExpenseById(req, res) {
+// ================= GET SINGLE EXPENSE =================
+
+exports.getExpenseById = async (req, res) => {
     try {
-        
-
-       const expense = await Expense.findOne({
-    where: {
-        id: req.params.id,
-        userId: req.user.id
-    }
-});
+        const expense = await Expense.findOne({
+            where: {
+                id: req.params.id,
+                userId: req.user.id
+            }
+        });
 
         if (!expense) {
             return res.status(404).json({
@@ -96,23 +107,22 @@ async function getExpenseById(req, res) {
         console.error("GET SINGLE EXPENSE ERROR:", error);
 
         return res.status(500).json({
-            message: "Internal server error"
+            message: "Failed to fetch expense"
         });
     }
-}
+};
 
 
-// UPDATE EXPENSE
-async function updateExpense(req, res) {
+// ================= UPDATE EXPENSE =================
+
+exports.updateExpense = async (req, res) => {
     try {
-        const { id } = req.params;
-
-      const expense = await Expense.findOne({
-    where: {
-        id: req.params.id,
-        userId: req.user.id
-    }
-});
+        const expense = await Expense.findOne({
+            where: {
+                id: req.params.id,
+                userId: req.user.id
+            }
+        });
 
         if (!expense) {
             return res.status(404).json({
@@ -120,44 +130,59 @@ async function updateExpense(req, res) {
             });
         }
 
-        const { expenseamount, description, category } = req.body || {};
+        const {
+            expenseamount,
+            description,
+            category
+        } = req.body;
 
-        if (
-            expenseamount !== undefined &&
-            (expenseamount === null ||
-                typeof expenseamount === "boolean" ||
-                String(expenseamount).trim() === "" ||
-                !Number.isFinite(Number(expenseamount)) ||
-                Number(expenseamount) <= 0)
-        ) {
+        const updates = {};
+
+        if (expenseamount !== undefined) {
+            const amount = Number(expenseamount);
+
+            if (!Number.isFinite(amount) || amount <= 0) {
+                return res.status(400).json({
+                    message: "Invalid expense amount"
+                });
+            }
+
+            updates.expenseamount = amount;
+        }
+
+        if (description !== undefined) {
+            if (
+                typeof description !== "string" ||
+                !description.trim()
+            ) {
+                return res.status(400).json({
+                    message: "Invalid description"
+                });
+            }
+
+            updates.description = description.trim();
+        }
+
+        if (category !== undefined) {
+            if (
+                typeof category !== "string" ||
+                !category.trim()
+            ) {
+                return res.status(400).json({
+                    message: "Invalid category"
+                });
+            }
+
+            updates.category = category.trim();
+        }
+
+        if (Object.keys(updates).length === 0) {
             return res.status(400).json({
-                message: "Invalid expense amount"
+                message: "No valid fields provided"
             });
         }
 
-        if (description !== undefined && (typeof description !== "string" || !description.trim())) {
-            return res.status(400).json({
-                message: "Description cannot be empty"
-            });
-        }
-
-        if (category !== undefined && (typeof category !== "string" || !category.trim())) {
-            return res.status(400).json({
-                message: "Category cannot be empty"
-            });
-        }
-
-        await expense.update({
-            ...(expenseamount !== undefined && {
-                expenseamount: Number(expenseamount)
-            }),
-            ...(description !== undefined && {
-                description: description.trim()
-            }),
-            ...(category !== undefined && {
-                category: category.trim()
-            })
-        });
+        await expense.update(updates);
 
         return res.status(200).json({
             message: "Expense updated successfully",
@@ -168,14 +193,15 @@ async function updateExpense(req, res) {
         console.error("UPDATE EXPENSE ERROR:", error);
 
         return res.status(500).json({
-            message: "Internal server error"
+            message: "Failed to update expense"
         });
     }
-}
+};
 
 
-// DELETE EXPENSE
-async function deleteExpense(req, res) {
+// ================= DELETE EXPENSE =================
+
+exports.deleteExpense = async (req, res) => {
     try {
         const expense = await Expense.findOne({
             where: {
@@ -200,16 +226,80 @@ async function deleteExpense(req, res) {
         console.error("DELETE EXPENSE ERROR:", error);
 
         return res.status(500).json({
-            message: "Internal server error"
+            message: "Failed to delete expense"
         });
     }
-}
+};
 
 
-module.exports = {
-    createExpense,
-    getAllExpenses,
-    getExpenseById,
-    updateExpense,
-    deleteExpense
+// ================= USER LEADERBOARD =================
+
+exports.getUserLeaderboard = async (req, res) => {
+    try {
+
+        const leaderboard = await User.findAll({
+
+            attributes: [
+                "id",
+                "name",
+
+                [
+                    sequelize.fn(
+                        "COALESCE",
+                        sequelize.fn(
+                            "SUM",
+                            sequelize.col("expenses.expenseamount")
+                        ),
+                        0
+                    ),
+                    "totalExpense"
+                ]
+            ],
+
+            include: [
+                {
+                    model: Expense,
+                    as: "expenses",
+                    attributes: [],
+                    required: false
+                }
+            ],
+
+            group: [
+                "user.id",
+                "user.name"
+            ],
+
+            order: [
+                [sequelize.literal("totalExpense"), "DESC"],
+                ["id", "ASC"]
+            ],
+
+            raw: true
+
+        });
+
+        // Assign ranking
+        const rankedLeaderboard = leaderboard.map(
+            (user, index) => ({
+                userId: user.id,
+                name: user.name,
+                totalExpense: Number(user.totalExpense) || 0,
+                rank: index + 1
+            })
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "Leaderboard fetched successfully",
+            leaderboard: rankedLeaderboard
+        });
+
+    } catch (error) {
+        console.error("LEADERBOARD ERROR:", error);
+
+        return res.status(500).json({
+            message: "Failed to fetch leaderboard"
+        });
+    }
 };

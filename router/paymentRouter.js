@@ -9,5 +9,10 @@ router.post(
     authenticateToken,
     paymentController.createOrder
 );
+router.post(
+    "/verify",
+    authenticateToken,
+    paymentController.verifyPayment
+);
 
 module.exports = router;

@@ -20,7 +20,11 @@ const User = db.define("user", {
     password: {
         type: DataTypes.STRING(255),
         allowNull: false
-    }
+    },
+    isPremium: {
+    type: DataTypes.BOOLEAN,
+    defaultValue: false
+}
 });
 
 module.exports = User;

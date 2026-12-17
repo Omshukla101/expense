@@ -21,6 +21,10 @@ router.post("/", expenseController.createExpense);
 // GET ALL
 router.get("/", expenseController.getAllExpenses);
 
+// AI SUGGEST CATEGORY & INSIGHTS - Keep before /:id
+router.post("/suggest-category", expenseController.suggestCategory);
+router.get("/ai-insights", expenseController.getAIInsights);
+
 // LEADERBOARD - Keep before /:id
 router.get("/leaderboard", expenseController.getUserLeaderboard);
 

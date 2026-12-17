@@ -1,29 +1,44 @@
+// ========================================
+// EXPENSE TRACKER DASHBOARD
+// ========================================
 
 const API_URL = window.location.origin;
 
+// ========================================
+// DOM ELEMENTS
+// ========================================
+
 const expenseForm = document.getElementById("expenseForm");
 const expenseList = document.getElementById("listOfExpence");
+const expenseMessage = document.getElementById("expenseMessage");
+
+const amountInput = document.getElementById("expenceamount");
+const descriptionInput = document.getElementById("description");
+const categorySelect = document.getElementById("category");
+const aiCategoryHint = document.getElementById("aiCategoryHint");
+
+const getInsightsBtn = document.getElementById("getInsightsBtn");
+const aiInsightResult = document.getElementById("aiInsightResult");
 
 const paymentButton = document.getElementById("paymentBtn");
-const logoutButton = document.getElementById("logoutBtn");
-
-const premiumBanner = document.getElementById("premiumBanner");
 const paymentMessage = document.getElementById("paymentMessage");
 
-const leaderboardSection =
-    document.getElementById("leaderboardSection");
+const logoutButton = document.getElementById("logoutBtn");
+const premiumBanner = document.getElementById("premiumBanner");
 
-const leaderboardLocked =
-    document.getElementById("leaderboardLocked");
+const showLeaderboardBtn = document.getElementById("showLeaderboardBtn");
+const leaderboardSection = document.getElementById("leaderboardSection");
+const leaderboardList = document.getElementById("leaderboardList");
+const leaderboardMessage = document.getElementById("leaderboardMessage");
 
-const leaderboardList =
-    document.getElementById("leaderboardList");
+const addExpenseBtn = document.getElementById("addExpenseBtn");
 
-const leaderboardMessage =
-    document.getElementById("leaderboardMessage");
+let suggestTimer = null;
+let userPickedCategory = false;
 
-
-// ================= AUTHENTICATION =================
+// ========================================
+// AUTHENTICATION
+// ========================================
 
 const token = localStorage.getItem("token");
 
@@ -32,9 +47,10 @@ if (!token) {
 }
 
 function getAuthConfig() {
+    const currentToken = localStorage.getItem("token");
     return {
         headers: {
-            Authorization: `Bearer ${localStorage.getItem("token")}`
+            Authorization: `Bearer ${currentToken}`
         }
     };
 }
@@ -43,423 +59,448 @@ function handleError(error) {
     if (error.response?.status === 401) {
         localStorage.removeItem("token");
         localStorage.removeItem("user");
-
         window.location.href = "/index.html";
         return true;
     }
-
     return false;
 }
 
-
-// ================= PREMIUM UI =================
-
-function updatePremiumUI(isPremium) {
-
-    premiumBanner.hidden = !isPremium;
-
-    paymentButton.hidden = isPremium;
-
-    leaderboardSection.hidden = !isPremium;
-
-    leaderboardLocked.hidden = isPremium;
-
+function formatCurrency(amount) {
+    return Number(amount || 0).toLocaleString("en-IN", {
+        style: "currency",
+        currency: "INR"
+    });
 }
 
+// ========================================
+// AI AUTO-SUGGEST CATEGORY
+// ========================================
 
-// ================= CREATE PAYMENT =================
+descriptionInput.addEventListener("input", function () {
+    clearTimeout(suggestTimer);
+    const text = descriptionInput.value.trim();
+
+    if (text.length < 3) {
+        aiCategoryHint.hidden = true;
+        return;
+    }
+
+    suggestTimer = setTimeout(async () => {
+        try {
+            aiCategoryHint.textContent = "🧠 AI is suggesting a category...";
+            aiCategoryHint.hidden = false;
+
+            const response = await axios.post(
+                `${API_URL}/api/expenses/suggest-category`,
+                { description: text },
+                getAuthConfig()
+            );
+
+            const suggested = response.data.category;
+            if (!suggested) return;
+
+            aiCategoryHint.textContent = `🧠 AI Suggested Category: ${suggested}`;
+
+            if (!userPickedCategory || categorySelect.value === "auto") {
+                categorySelect.value = suggested;
+            }
+        } catch (error) {
+            if (handleError(error)) return;
+            aiCategoryHint.hidden = true;
+        }
+    }, 500);
+});
+
+categorySelect.addEventListener("change", function () {
+    userPickedCategory = categorySelect.value !== "auto";
+});
+
+// ========================================
+// AI SPENDING INSIGHTS
+// ========================================
+
+getInsightsBtn.addEventListener("click", async function () {
+    try {
+        getInsightsBtn.disabled = true;
+        getInsightsBtn.textContent = "Analyzing...";
+        aiInsightResult.hidden = false;
+        aiInsightResult.textContent = "🧠 Gemini AI is analyzing your expenses...";
+
+        const response = await axios.get(
+            `${API_URL}/api/expenses/ai-insights`,
+            getAuthConfig()
+        );
+
+        aiInsightResult.textContent = response.data.insight || "No insights available.";
+    } catch (error) {
+        if (handleError(error)) return;
+        aiInsightResult.textContent =
+            error.response?.data?.message || "Failed to get AI insights.";
+    } finally {
+        getInsightsBtn.disabled = false;
+        getInsightsBtn.textContent = "Get AI Insights";
+    }
+});
+
+// ========================================
+// PREMIUM STATUS UI
+// ========================================
+
+function updatePremiumUI(isPremium) {
+    premiumBanner.hidden = !isPremium;
+    paymentButton.hidden = isPremium;
+}
+
+// ========================================
+// CREATE CASHFREE PAYMENT
+// ========================================
 
 paymentButton.addEventListener("click", async function () {
-
     try {
-
         paymentButton.disabled = true;
-
+        paymentMessage.className = "message";
         paymentMessage.textContent = "Creating payment order...";
 
-        if (typeof Cashfree === "undefined") {
-            throw new Error("Cashfree SDK not loaded. Refresh the page.");
+        if (typeof window.Cashfree !== "function") {
+            throw new Error("Cashfree SDK not loaded. Please refresh the page.");
         }
 
-        // Create order from backend
         const response = await axios.post(
             `${API_URL}/api/payment/create-order`,
             {},
             getAuthConfig()
         );
 
-        const paymentSessionId =
-            response.data.paymentSessionId;
-
+        const paymentSessionId = response.data.paymentSessionId;
         if (!paymentSessionId) {
-            throw new Error("Payment session ID not received");
+            throw new Error("Payment session ID not received from backend");
         }
 
-        // Initialize Cashfree
-        const cashfree = Cashfree({
-            mode: "sandbox"
-        });
+        const cashfree = window.Cashfree({ mode: "sandbox" });
+        paymentMessage.textContent = "Opening Cashfree checkout...";
 
-        paymentMessage.textContent = "Opening payment checkout...";
-
-        // Open Cashfree checkout
         const result = await cashfree.checkout({
-            paymentSessionId: paymentSessionId,
+            paymentSessionId,
             redirectTarget: "_self"
         });
 
         if (result?.error) {
+            paymentMessage.className = "message error";
             paymentMessage.textContent =
-                result.error.message || "Unable to open checkout";
+                result.error.message || "Unable to open payment checkout.";
+            paymentButton.disabled = false;
+            return;
         }
 
+        paymentMessage.textContent =
+            "Complete your payment. We will verify it after you return.";
     } catch (error) {
+        console.error("PAYMENT ERROR:", error);
+        if (handleError(error)) return;
 
-        console.log("PAYMENT ERROR:", error);
-
-        if (!handleError(error)) {
-            paymentMessage.textContent =
-                error.response?.data?.message ||
-                error.message ||
-                "Payment failed";
-        }
-
+        paymentMessage.className = "message error";
+        paymentMessage.textContent =
+            error.response?.data?.message ||
+            error.message ||
+            "Payment could not be started.";
         paymentButton.disabled = false;
     }
-
 });
 
-
-// ================= VERIFY RETURNED PAYMENT =================
+// ========================================
+// VERIFY PAYMENT AFTER CASHFREE REDIRECT
+// ========================================
 
 async function verifyReturnedPayment() {
-
     const url = new URL(window.location.href);
-
     const orderId = url.searchParams.get("order_id");
+    if (!orderId) return;
 
-    // No payment return to verify
-    if (!orderId) {
-        return;
-    }
-
-    paymentMessage.textContent = "Verifying your payment...";
+    paymentMessage.className = "message";
+    paymentMessage.textContent = "Verifying your payment. Please wait...";
 
     try {
-
         const response = await axios.post(
             `${API_URL}/api/payment/verify`,
-            {
-                orderId: orderId
-            },
+            { orderId },
             getAuthConfig()
         );
 
-        if (response.data.isPremium) {
-
+        if (response.data.success && response.data.isPremium) {
             updatePremiumUI(true);
-
+            paymentMessage.className = "message success";
             paymentMessage.textContent =
-                "Payment successful! You are now a Premium User.";
+                "Payment successful! You are now a Premium User!";
 
-            // Remove order ID from URL
             url.searchParams.delete("order_id");
-
             window.history.replaceState(
                 {},
                 document.title,
                 url.pathname + url.search + url.hash
             );
-
-        }
-
-    } catch (error) {
-
-        console.log("PAYMENT VERIFICATION ERROR:", error);
-
-        if (!handleError(error)) {
-
+        } else {
+            paymentMessage.className = "message error";
             paymentMessage.textContent =
-                error.response?.data?.message ||
-                "Payment verification failed. Please try again.";
+                "Payment has not been verified as successful yet.";
         }
+    } catch (error) {
+        console.error("PAYMENT VERIFICATION ERROR:", error);
+        if (handleError(error)) return;
+
+        paymentMessage.className = "message error";
+        paymentMessage.textContent =
+            error.response?.data?.message ||
+            "Payment verification failed. You can refresh and try again.";
     }
 }
 
-
-// ================= GET PREMIUM STATUS =================
+// ========================================
+// GET PREMIUM STATUS FROM DATABASE
+// ========================================
 
 async function loadPremiumStatus() {
-
     try {
-
         const response = await axios.get(
             `${API_URL}/api/payment/premium-status`,
             getAuthConfig()
         );
-
-        const isPremium = response.data.isPremium;
-
-        updatePremiumUI(isPremium);
-
-        if (isPremium) {
-            await loadLeaderboard();
-        }
-
+        updatePremiumUI(response.data.isPremium);
     } catch (error) {
+        console.error("PREMIUM STATUS ERROR:", error);
+        if (handleError(error)) return;
 
-        console.log("PREMIUM STATUS ERROR:", error);
-
-        handleError(error);
+        paymentMessage.className = "message error";
+        paymentMessage.textContent =
+            error.response?.data?.message || "Unable to check Premium status.";
     }
 }
 
-
-// ================= LOAD LEADERBOARD =================
-
-async function loadLeaderboard() {
-
-    try {
-
-        const response = await axios.get(
-            `${API_URL}/api/expenses/leaderboard`,
-            getAuthConfig()
-        );
-
-        const leaderboard =
-            response.data.leaderboard;
-
-        leaderboardList.innerHTML = "";
-
-        if (!leaderboard || leaderboard.length === 0) {
-            leaderboardMessage.textContent =
-                "No leaderboard data available";
-            return;
-        }
-
-        leaderboardMessage.textContent = "";
-
-        leaderboard.forEach((user, index) => {
-
-            const li = document.createElement("li");
-
-            const name = document.createElement("strong");
-
-            name.textContent =
-                `${index + 1}. ${user.name}`;
-
-            const amount = document.createElement("span");
-
-            amount.textContent =
-                " - " +
-                Number(user.totalExpense).toLocaleString(
-                    "en-IN",
-                    {
-                        style: "currency",
-                        currency: "INR"
-                    }
-                );
-
-            li.appendChild(name);
-            li.appendChild(amount);
-
-            leaderboardList.appendChild(li);
-
-        });
-
-    } catch (error) {
-
-        console.log("LEADERBOARD ERROR:", error);
-
-        leaderboardMessage.textContent =
-            error.response?.data?.message ||
-            "Leaderboard is not available yet";
-
-        handleError(error);
-    }
-}
-
-
-// ================= GET ALL EXPENSES =================
+// ========================================
+// GET ALL EXPENSES OF LOGGED-IN USER
+// ========================================
 
 async function getExpenses() {
-
     try {
-
         const response = await axios.get(
             `${API_URL}/api/expenses`,
             getAuthConfig()
         );
 
         const expenses = response.data.expenses;
-
         expenseList.innerHTML = "";
+        expenseMessage.textContent = "";
 
-        if (!expenses || expenses.length === 0) {
-            expenseList.textContent = "No expenses found";
+        if (!Array.isArray(expenses) || expenses.length === 0) {
+            const li = document.createElement("li");
+            li.textContent = "No expenses found.";
+            expenseList.appendChild(li);
             return;
         }
 
         expenses.forEach((expense) => {
-
             const li = document.createElement("li");
+            li.className = "expense-item";
 
-            const expenseData = document.createElement("span");
-
-            expenseData.textContent =
-                `${expense.expenseamount} - ${expense.description} - ${expense.category}`;
+            const expenseDetails = document.createElement("span");
+            expenseDetails.className = "expense-details";
+            expenseDetails.textContent =
+                `${formatCurrency(expense.expenseamount)} - ${expense.description} - ${expense.category}`;
 
             const deleteButton = document.createElement("button");
-
-            deleteButton.textContent = "Delete";
             deleteButton.type = "button";
-
+            deleteButton.textContent = "Delete";
+            deleteButton.className = "delete-btn";
             deleteButton.addEventListener("click", function () {
                 deleteExpense(expense.id);
             });
 
-            li.appendChild(expenseData);
+            li.appendChild(expenseDetails);
             li.appendChild(deleteButton);
-
             expenseList.appendChild(li);
-
         });
-
     } catch (error) {
+        console.error("GET EXPENSES ERROR:", error);
+        if (handleError(error)) return;
 
-        console.log("GET EXPENSE ERROR:", error);
-
-        if (!handleError(error)) {
-            alert(
-                error.response?.data?.message ||
-                "Failed to fetch expenses"
-            );
-        }
+        expenseMessage.className = "message error";
+        expenseMessage.textContent =
+            error.response?.data?.message || "Failed to fetch expenses.";
     }
 }
 
-
-// ================= CREATE EXPENSE =================
+// ========================================
+// CREATE EXPENSE
+// ========================================
 
 expenseForm.addEventListener("submit", async function (event) {
-
     event.preventDefault();
 
-    const expenseamount = Number(
-        document.getElementById("expenceamount").value
-    );
-
-    const description =
-        document.getElementById("description").value;
-
-    const category =
-        document.getElementById("category").value;
+    const expenseamount = Number(amountInput.value);
+    const description = descriptionInput.value.trim();
+    const category = categorySelect.value;
 
     try {
+        addExpenseBtn.disabled = true;
 
         const response = await axios.post(
             `${API_URL}/api/expenses`,
-            {
-                expenseamount,
-                description,
-                category
-            },
+            { expenseamount, description, category },
             getAuthConfig()
         );
 
-        alert(response.data.message);
+        expenseMessage.className = "message success";
+        expenseMessage.textContent =
+            response.data.message || "Expense added successfully.";
 
         expenseForm.reset();
+        categorySelect.value = "auto";
+        userPickedCategory = false;
+        aiCategoryHint.hidden = true;
 
         await getExpenses();
 
-        // Refresh leaderboard after adding expense
         if (!leaderboardSection.hidden) {
             await loadLeaderboard();
         }
-
     } catch (error) {
-
-        console.log("CREATE EXPENSE ERROR:", error);
-
+        console.error("CREATE EXPENSE ERROR:", error);
         if (!handleError(error)) {
-            alert(
-                error.response?.data?.message ||
-                "Failed to add expense"
-            );
+            expenseMessage.className = "message error";
+            expenseMessage.textContent =
+                error.response?.data?.message || "Failed to add expense.";
         }
+    } finally {
+        addExpenseBtn.disabled = false;
     }
 });
 
-
-// ================= DELETE EXPENSE =================
+// ========================================
+// DELETE EXPENSE
+// ========================================
 
 async function deleteExpense(id) {
-
-    const confirmDelete = confirm(
-        "Are you sure you want to delete this expense?"
-    );
-
-    if (!confirmDelete) {
-        return;
-    }
+    const confirmDelete = confirm("Are you sure you want to delete this expense?");
+    if (!confirmDelete) return;
 
     try {
-
         const response = await axios.delete(
             `${API_URL}/api/expenses/${id}`,
             getAuthConfig()
         );
 
-        alert(response.data.message);
+        expenseMessage.className = "message success";
+        expenseMessage.textContent =
+            response.data.message || "Expense deleted successfully.";
 
         await getExpenses();
 
         if (!leaderboardSection.hidden) {
             await loadLeaderboard();
         }
-
     } catch (error) {
-
-        console.log("DELETE EXPENSE ERROR:", error);
-
+        console.error("DELETE EXPENSE ERROR:", error);
         if (!handleError(error)) {
-            alert(
-                error.response?.data?.message ||
-                "Failed to delete expense"
-            );
+            expenseMessage.className = "message error";
+            expenseMessage.textContent =
+                error.response?.data?.message || "Failed to delete expense.";
         }
     }
 }
 
+// ========================================
+// SHOW / HIDE LEADERBOARD
+// ========================================
 
-// ================= LOGOUT =================
+showLeaderboardBtn.addEventListener("click", async function () {
+    if (!leaderboardSection.hidden) {
+        leaderboardSection.hidden = true;
+        showLeaderboardBtn.textContent = "Show Leaderboard";
+        return;
+    }
 
-logoutButton.addEventListener("click", function () {
+    leaderboardSection.hidden = false;
+    showLeaderboardBtn.disabled = true;
+    showLeaderboardBtn.textContent = "Loading...";
 
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
+    await loadLeaderboard();
 
-    window.location.href = "/index.html";
-
+    showLeaderboardBtn.disabled = false;
+    showLeaderboardBtn.textContent = "Hide Leaderboard";
 });
 
+// ========================================
+// LOAD ALL USERS LEADERBOARD
+// ========================================
 
-// ================= INITIALIZE DASHBOARD =================
+async function loadLeaderboard() {
+    try {
+        leaderboardMessage.className = "message";
+        leaderboardMessage.textContent = "Loading leaderboard...";
+        leaderboardList.innerHTML = "";
+
+        const response = await axios.get(
+            `${API_URL}/api/expenses/leaderboard`,
+            getAuthConfig()
+        );
+
+        const users = response.data.leaderboard;
+        if (!Array.isArray(users) || users.length === 0) {
+            leaderboardMessage.textContent = "No leaderboard data available.";
+            return;
+        }
+
+        leaderboardMessage.textContent = "";
+
+        users.forEach((user) => {
+            const tr = document.createElement("tr");
+
+            const rankCell = document.createElement("td");
+            if (user.rank === 1) rankCell.textContent = "🥇 1";
+            else if (user.rank === 2) rankCell.textContent = "🥈 2";
+            else if (user.rank === 3) rankCell.textContent = "🥉 3";
+            else rankCell.textContent = user.rank;
+
+            const nameCell = document.createElement("td");
+            nameCell.textContent = user.name;
+
+            const amountCell = document.createElement("td");
+            amountCell.textContent = formatCurrency(user.totalExpense);
+
+            tr.appendChild(rankCell);
+            tr.appendChild(nameCell);
+            tr.appendChild(amountCell);
+            leaderboardList.appendChild(tr);
+        });
+    } catch (error) {
+        console.error("LEADERBOARD ERROR:", error);
+        if (handleError(error)) return;
+
+        leaderboardMessage.className = "message error";
+        leaderboardMessage.textContent =
+            error.response?.data?.message || "Failed to load leaderboard.";
+    }
+}
+
+// ========================================
+// LOGOUT
+// ========================================
+
+logoutButton.addEventListener("click", function () {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    window.location.href = "/index.html";
+});
+
+// ========================================
+// INITIALIZE DASHBOARD
+// ========================================
 
 async function initializeDashboard() {
-
     if (!token) return;
 
-    // Verify Cashfree payment if returning from checkout
     await verifyReturnedPayment();
-
-    // Get current premium status
     await loadPremiumStatus();
-
-    // Load current user's expenses
     await getExpenses();
-
 }
 
 initializeDashboard();

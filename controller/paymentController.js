@@ -1,16 +1,20 @@
 
 const { randomUUID } = require("crypto");
 
+const User = require("../utils/userutil");
+
 const {
     createOrder: createCashfreeOrder,
     fetchOrder: fetchCashfreeOrder,
     PREMIUM_AMOUNT
 } = require("../services/cashfreeService");
 
-const User = require("../utils/userutil");
+
+// ================= CREATE PAYMENT ORDER =================
 
 exports.createOrder = async (req, res) => {
     try {
+
         if (!req.user?.id) {
             return res.status(401).json({
                 message: "Please login first"
@@ -26,13 +30,16 @@ exports.createOrder = async (req, res) => {
         );
 
         return res.status(200).json({
+            success: true,
             message: "Order created successfully",
             orderId: orderData.order_id,
             paymentSessionId: orderData.payment_session_id
         });
 
     } catch (error) {
-        console.error("Cashfree Error:",
+
+        console.error(
+            "Cashfree Error:",
             error.response?.data || error.message
         );
 
@@ -43,9 +50,11 @@ exports.createOrder = async (req, res) => {
 };
 
 
-// VERIFY PAYMENT
+// ================= VERIFY PAYMENT =================
+
 exports.verifyPayment = async (req, res) => {
     try {
+
         const { orderId } = req.body;
 
         if (!orderId) {
@@ -57,7 +66,7 @@ exports.verifyPayment = async (req, res) => {
         // Fetch order directly from Cashfree
         const orderData = await fetchCashfreeOrder(orderId);
 
-        // Check order ownership
+        // Verify order ownership
         const expectedCustomerId = `user_${req.user.id}`;
 
         if (
@@ -69,7 +78,7 @@ exports.verifyPayment = async (req, res) => {
             });
         }
 
-        // Verify amount and currency
+        // Verify payment amount and currency
         if (
             Number(orderData.order_amount) !== PREMIUM_AMOUNT ||
             orderData.order_currency !== "INR"
@@ -79,7 +88,7 @@ exports.verifyPayment = async (req, res) => {
             });
         }
 
-        // Check actual payment status
+        // Verify actual payment status
         if (orderData.order_status !== "PAID") {
             return res.status(400).json({
                 message: "Payment is not successful",
@@ -87,11 +96,15 @@ exports.verifyPayment = async (req, res) => {
             });
         }
 
-        // Activate premium only after verification
+        // Activate Premium
         await User.update(
-            { isPremium: true },
             {
-                where: { id: req.user.id }
+                isPremium: true
+            },
+            {
+                where: {
+                    id: req.user.id
+                }
             }
         );
 
@@ -102,12 +115,45 @@ exports.verifyPayment = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Payment Verification Error:",
+
+        console.error(
+            "Payment Verification Error:",
             error.response?.data || error.message
         );
 
         return res.status(500).json({
             message: "Payment verification failed"
+        });
+    }
+};
+
+
+// ================= GET PREMIUM STATUS =================
+
+exports.getPremiumStatus = async (req, res) => {
+    try {
+
+        const user = await User.findByPk(req.user.id, {
+            attributes: ["id", "isPremium"]
+        });
+
+        if (!user) {
+            return res.status(404).json({
+                message: "User not found"
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            isPremium: user.isPremium
+        });
+
+    } catch (error) {
+
+        console.error("PREMIUM STATUS ERROR:", error);
+
+        return res.status(500).json({
+            message: "Failed to fetch premium status"
         });
     }
 };

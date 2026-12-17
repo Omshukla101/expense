@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 
@@ -73,6 +72,26 @@
             margin-top: 20px;
             border: 1px solid #e2e8f0;
             border-radius: 8px;
+        }
+
+        .ai-hint {
+            font-size: 13px;
+            color: #3730a3;
+            background: #eef2ff;
+            border: 1px solid #c7d2fe;
+            padding: 6px 10px;
+            border-radius: 6px;
+            display: inline-block;
+            margin: -6px 0 12px;
+        }
+
+        .ai-insight-box {
+            background: #f8fafc;
+            border-left: 4px solid #2563eb;
+            padding: 12px;
+            border-radius: 4px;
+            margin-top: 12px;
+            line-height: 1.5;
         }
 
         .expense-item {
@@ -162,49 +181,31 @@
 
     <!-- PREMIUM STATUS -->
     <section id="premiumBanner" class="premium-box" hidden>
-
         <h2>👑 You are a Premium User!</h2>
-
-        <p>
-            Your Premium account is active.
-            Enjoy your premium experience.
-        </p>
-
+        <p>Your Premium account is active. Enjoy your premium experience.</p>
     </section>
 
     <!-- PAYMENT SECTION -->
     <section class="section">
-
         <h2>Upgrade Your Account</h2>
-
         <p>Become a Premium User and unlock premium features.</p>
-
         <button type="button" id="paymentBtn">
             Upgrade to Premium - ₹1 Test Payment
         </button>
-
         <p id="paymentMessage" class="message"></p>
-
     </section>
 
     <!-- LOGOUT -->
-    <button type="button" id="logoutBtn" class="logout-btn">
-        Logout
-    </button>
+    <button type="button" id="logoutBtn" class="logout-btn">Logout</button>
 
     <hr>
 
     <!-- ADD EXPENSE -->
     <section class="section">
-
         <h2>Add New Expense</h2>
 
         <form id="expenseForm">
-
-            <label for="expenceamount">
-                Expense Amount:
-            </label>
-
+            <label for="expenceamount">Expense Amount:</label>
             <input
                 type="number"
                 id="expenceamount"
@@ -213,65 +214,58 @@
                 required
             >
 
-            <label for="description">
-                Description:
-            </label>
-
+            <label for="description">Description:</label>
             <input
                 type="text"
                 id="description"
+                placeholder="e.g., Lunch at Domino's"
                 required
             >
 
-            <label for="category">
-                Category:
-            </label>
+            <div id="aiCategoryHint" class="ai-hint" hidden></div>
 
-            <select id="category" required>
-
-                <option value="fuel">Fuel</option>
-                <option value="food">Food</option>
-                <option value="electricity">Electricity</option>
-                <option value="movie">Movie</option>
-
+            <label for="category">Category:</label>
+            <select id="category">
+                <option value="auto">🧠 Auto (AI Suggests)</option>
+                <option value="Food">Food</option>
+                <option value="Fuel">Fuel</option>
+                <option value="Electricity">Electricity</option>
+                <option value="Movie">Movie</option>
+                <option value="Travel">Travel</option>
+                <option value="Groceries">Groceries</option>
+                <option value="Shopping">Shopping</option>
+                <option value="Health">Health</option>
+                <option value="Bills">Bills</option>
+                <option value="Other">Other</option>
             </select>
 
-            <button type="submit" id="addExpenseBtn">
-                Add Expense
-            </button>
-
+            <button type="submit" id="addExpenseBtn">Add Expense</button>
         </form>
-
     </section>
 
     <!-- YOUR EXPENSES -->
     <section class="section">
-
         <h2>Your Expenses</h2>
-
         <ul id="listOfExpence"></ul>
-
         <p id="expenseMessage" class="message"></p>
+    </section>
 
+    <!-- AI SPENDING INSIGHTS -->
+    <section class="section">
+        <h2>🧠 AI Spending Insights</h2>
+        <p>Get an AI summary and saving tip based on your tracked expenses.</p>
+        <button type="button" id="getInsightsBtn">Get AI Insights</button>
+        <div id="aiInsightResult" class="ai-insight-box" hidden></div>
     </section>
 
     <!-- LEADERBOARD -->
     <section class="section">
-
         <h2>🏆 Expense Leaderboard</h2>
-
-        <p>
-            See how your total expenses compare with other users.
-        </p>
-
-        <button type="button" id="showLeaderboardBtn">
-            Show Leaderboard
-        </button>
+        <p>See how your total expenses compare with other users.</p>
+        <button type="button" id="showLeaderboardBtn">Show Leaderboard</button>
 
         <div id="leaderboardSection" hidden>
-
             <table class="leaderboard-table">
-
                 <thead>
                     <tr>
                         <th>Rank</th>
@@ -279,15 +273,10 @@
                         <th>Total Expenses</th>
                     </tr>
                 </thead>
-
                 <tbody id="leaderboardList"></tbody>
-
             </table>
-
             <p id="leaderboardMessage" class="message"></p>
-
         </div>
-
     </section>
 
     <!-- Axios -->

@@ -67,6 +67,7 @@ const reportTimestamp = document.getElementById("reportTimestamp");
 const reportYear = document.getElementById("reportYear");
 const reportPeriodHeading = document.getElementById("reportPeriodHeading");
 const ledgerTableBody = document.getElementById("ledgerTableBody");
+const ledgerPagination = document.getElementById("ledgerPagination");
 const yearlyTableBody = document.getElementById("yearlyTableBody");
 const notesReportTitle = document.getElementById("notesReportTitle");
 const notesTableBody = document.getElementById("notesTableBody");
@@ -99,6 +100,8 @@ let suggestTimer = null;
 let userPickedCategory = false;
 let selectedType = "expense";
 let activeView = "monthly"; // "monthly" | "weekly" | "daily" | "all"
+const EXPENSES_PER_PAGE = 10;
+let currentPage = 1;
 let isPremiumUser = false;
 
 let backendExpenses = [];
@@ -693,6 +696,7 @@ sampleDataBtn.addEventListener("click", () => {
         selectedDateISO = "2021-03-05";
         selectedAllYear = "2021";
     }
+    currentPage = 1;
     updateSampleButtonUI();
     syncFilterInputs();
     renderAllReports();
@@ -847,6 +851,7 @@ function focusPeriodForDate(dateISO) {
     selectedDateISO = dateISO;
     selectedMonth = dateISO.slice(0, 7);
     selectedAllYear = dateISO.slice(0, 4);
+    currentPage = 1;
     syncFilterInputs();
 }
 
@@ -991,6 +996,7 @@ function syncFilterInputs() {
 viewTabs.forEach((tab) => {
     tab.addEventListener("click", () => {
         activeView = tab.dataset.view;
+        currentPage = 1;
         syncFilterInputs();
         renderAllReports();
     });
@@ -1000,6 +1006,7 @@ monthlyInput.addEventListener("change", () => {
     if (monthlyInput.value) {
         selectedMonth = monthlyInput.value;
         selectedAllYear = selectedMonth.slice(0, 4);
+        currentPage = 1;
         renderAllReports();
     }
 });
@@ -1009,6 +1016,7 @@ dailyDateInput.addEventListener("change", () => {
         selectedDateISO = dailyDateInput.value;
         selectedMonth = selectedDateISO.slice(0, 7);
         selectedAllYear = selectedDateISO.slice(0, 4);
+        currentPage = 1;
         renderAllReports();
     }
 });
@@ -1018,12 +1026,14 @@ weeklyDateInput.addEventListener("change", () => {
         selectedDateISO = weeklyDateInput.value;
         selectedMonth = selectedDateISO.slice(0, 7);
         selectedAllYear = selectedDateISO.slice(0, 4);
+        currentPage = 1;
         renderAllReports();
     }
 });
 
 allYearSelect.addEventListener("change", () => {
     selectedAllYear = allYearSelect.value;
+    currentPage = 1;
     renderAllReports();
 });
 
@@ -1046,6 +1056,7 @@ function stepPeriod(delta) {
         selectedMonth = selectedDateISO.slice(0, 7);
         selectedAllYear = selectedDateISO.slice(0, 4);
     }
+    currentPage = 1;
     syncFilterInputs();
     renderAllReports();
 }
@@ -1072,10 +1083,85 @@ function renderAllReports() {
     renderNotesReportTable(activeYear);
 }
 
+function showPagination({
+    currentPage: page,
+    hasNextPage,
+    nextPage,
+    hasPreviousPage,
+    previousPage,
+    lastPage,
+    totalItems
+}, onPageSelect) {
+    const pagination = ledgerPagination;
+    pagination.innerHTML = "";
+
+    if (totalItems === 0) {
+        pagination.hidden = true;
+        return;
+    }
+
+    pagination.hidden = false;
+
+    const infoEl = document.createElement("span");
+    infoEl.className = "pagination-info";
+    infoEl.textContent = `Total: ${totalItems} entries • Last Page: ${lastPage}`;
+    pagination.appendChild(infoEl);
+
+    const controlsEl = document.createElement("div");
+    controlsEl.className = "pagination-controls";
+
+    if (hasPreviousPage) {
+        const btn2 = document.createElement("button");
+        btn2.type = "button";
+        btn2.className = "page-btn";
+        btn2.innerHTML = previousPage;
+        btn2.addEventListener("click", () => onPageSelect(previousPage));
+        controlsEl.appendChild(btn2);
+    }
+
+    const btn1 = document.createElement("button");
+    btn1.type = "button";
+    btn1.className = "page-btn active";
+    btn1.innerHTML = `<h3>${page}</h3>`;
+    btn1.addEventListener("click", () => onPageSelect(page));
+    controlsEl.appendChild(btn1);
+
+    if (hasNextPage) {
+        const btn3 = document.createElement("button");
+        btn3.type = "button";
+        btn3.className = "page-btn";
+        btn3.innerHTML = nextPage;
+        btn3.addEventListener("click", () => onPageSelect(nextPage));
+        controlsEl.appendChild(btn3);
+    }
+
+    if (lastPage > 1 && lastPage !== page && lastPage !== nextPage) {
+        const ellipsis = document.createElement("span");
+        ellipsis.className = "page-ellipsis";
+        ellipsis.textContent = "…";
+        controlsEl.appendChild(ellipsis);
+
+        const btn4 = document.createElement("button");
+        btn4.type = "button";
+        btn4.className = "page-btn";
+        btn4.title = `Last page (${lastPage})`;
+        btn4.innerHTML = lastPage;
+        btn4.addEventListener("click", () => onPageSelect(lastPage));
+        controlsEl.appendChild(btn4);
+    }
+
+    pagination.appendChild(controlsEl);
+}
+
 function renderMainLedgerTable(rows, totalIncome, totalExpense, savings) {
     ledgerTableBody.innerHTML = "";
 
-    if (rows.length === 0) {
+    const totalItems = rows.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / EXPENSES_PER_PAGE));
+    if (currentPage > totalPages) currentPage = totalPages;
+    if (currentPage < 1) currentPage = 1;
+
+    if (totalItems === 0) {
         const tr = document.createElement("tr");
         const td = document.createElement("td");
         td.colSpan = 6;
@@ -1085,9 +1171,12 @@ function renderMainLedgerTable(rows, totalIncome, totalExpense, savings) {
         tr.appendChild(td);
         ledgerTableBody.appendChild(tr);
     } else {
-        // Group rows by dateISO
+        const startIdx = (currentPage - 1) * EXPENSES_PER_PAGE;
+        const pagedRows = rows.slice(startIdx, startIdx + EXPENSES_PER_PAGE);
+
+        // Group current page rows by dateISO
         const grouped = new Map();
-        rows.forEach((tx) => {
+        pagedRows.forEach((tx) => {
             if (!grouped.has(tx.dateISO)) {
                 grouped.set(tx.dateISO, []);
             }
@@ -1202,6 +1291,22 @@ function renderMainLedgerTable(rows, totalIncome, totalExpense, savings) {
     savingsCell.textContent = `Savings = ${formatCurrency(savings)}`;
     savingsTr.appendChild(savingsCell);
     ledgerTableBody.appendChild(savingsTr);
+
+    showPagination(
+        {
+            currentPage,
+            hasNextPage: currentPage < totalPages,
+            nextPage: currentPage + 1,
+            hasPreviousPage: currentPage > 1,
+            previousPage: currentPage - 1,
+            lastPage: totalPages,
+            totalItems
+        },
+        (targetPage) => {
+            currentPage = targetPage;
+            renderMainLedgerTable(rows, totalIncome, totalExpense, savings);
+        }
+    );
 }
 
 function renderYearlyReportTable(activeYear) {

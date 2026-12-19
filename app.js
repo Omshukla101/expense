@@ -2,7 +2,7 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const path = require("path");
-
+const passwordRoutes = require('./router/passwordRoutes');
 const app = express();
 
 // Import routers
@@ -31,8 +31,12 @@ app.use(express.urlencoded({ extended: true }));
 // Static files
 app.use(express.static(path.join(__dirname, "public")));
 
+
 // Routes
 app.use("/", userrouter);
 app.use("/api/expenses", expenseRouter);
 app.use("/api/payment", paymentRouter);
+
+// forgate passwrod routes
+app.use('/password', passwordRoutes);
 module.exports = app;

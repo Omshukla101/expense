@@ -101,3 +101,38 @@ loginForm.addEventListener("submit", async function(event) {
         alert(message);
     }
 });
+
+const forgotBtn = document.getElementById('forgot-password-btn');
+const forgotForm = document.getElementById('forgot-password-form');
+const forgotMessage = document.getElementById('forgot-message');
+
+// 1. Show/hide the forgot password form
+forgotBtn.addEventListener('click', () => {
+  forgotForm.style.display =
+    forgotForm.style.display === 'none' ? 'block' : 'none';
+  forgotMessage.textContent = '';
+});
+
+// 2. Submit email to backend via Axios
+forgotForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+
+  const email = document.getElementById('reset-email').value.trim();
+  forgotMessage.textContent = 'Sending email...';
+
+  try {
+    const response = await axios.post(
+      'http://localhost:3000/password/forgotpassword',
+      { email }
+    );
+
+    forgotMessage.style.color = 'green';
+    forgotMessage.textContent = response.data.message;
+    forgotForm.reset();
+  } catch (err) {
+    forgotMessage.style.color = 'red';
+    forgotMessage.textContent =
+      err.response?.data?.message || 'Something went wrong. Please try again.';
+    console.error(err);
+  }
+});

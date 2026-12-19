@@ -19,6 +19,7 @@
   },
   "homepage": "https://github.com/Omshukla101/expense#readme",
   "dependencies": {
+    "@getbrevo/brevo": "^6.4.0",
     "@google/genai": "^3.11.1",
     "bcrypt": "^6.0.0",
     "cashfree-pg": "^6.0.6",

@@ -43,8 +43,7 @@ module.exports = app;
 
 
 // Import models
-const User = require("./utils/userutil");
-const Expense = require("./utils/expenseutil");
+
 const ForgotPasswordRequest = require("./utils/forgotPasswordRequest");
 
 // Associations

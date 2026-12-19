@@ -1,43 +1,118 @@
 // ========================================
-// EXPENSE TRACKER DASHBOARD
+// EXPENSE TRACKER DASHBOARD (FRONTEND)
 // ========================================
 
 const API_URL = window.location.origin;
+
+const EXPENSE_CATEGORIES = [
+    { value: "auto", label: "🧠 Auto (AI Suggests)" },
+    { value: "Food", label: "Food" },
+    { value: "Fuel", label: "Fuel" },
+    { value: "Electricity", label: "Electricity" },
+    { value: "Movie", label: "Movie" },
+    { value: "Travel", label: "Travel" },
+    { value: "Groceries", label: "Groceries" },
+    { value: "Shopping", label: "Shopping" },
+    { value: "Health", label: "Health" },
+    { value: "Bills", label: "Bills" },
+    { value: "Education", label: "Education" },
+    { value: "Birthday Treat", label: "Birthday Treat" },
+    { value: "Auto And Transport", label: "Auto And Transport" },
+    { value: "Fruits", label: "Fruits" },
+    { value: "Milk", label: "Milk" },
+    { value: "Other", label: "Other" }
+];
+
+const INCOME_CATEGORIES = [
+    { value: "Salary", label: "Salary" },
+    { value: "Freelance", label: "Freelance" },
+    { value: "Business", label: "Business" },
+    { value: "Investment", label: "Investment" },
+    { value: "Bonus", label: "Bonus" },
+    { value: "Gift", label: "Gift" },
+    { value: "Other", label: "Other" }
+];
+
+const MONTH_NAMES = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+];
 
 // ========================================
 // DOM ELEMENTS
 // ========================================
 
 const expenseForm = document.getElementById("expenseForm");
-const expenseList = document.getElementById("listOfExpence");
 const expenseMessage = document.getElementById("expenseMessage");
-
+const entryFormHeading = document.getElementById("entryFormHeading");
+const amountLabel = document.getElementById("amountLabel");
 const amountInput = document.getElementById("expenceamount");
 const descriptionInput = document.getElementById("description");
 const categorySelect = document.getElementById("category");
+const entryDateInput = document.getElementById("entryDate");
 const aiCategoryHint = document.getElementById("aiCategoryHint");
+const addExpenseBtn = document.getElementById("addExpenseBtn");
+const typeToggleButtons = document.querySelectorAll(".type-toggle-btn");
+
+const viewTabs = document.querySelectorAll(".view-tab");
+const prevPeriodBtn = document.getElementById("prevPeriodBtn");
+const nextPeriodBtn = document.getElementById("nextPeriodBtn");
+const monthlyInput = document.getElementById("monthlyInput");
+const dailyDateInput = document.getElementById("dailyDateInput");
+const weeklyDateInput = document.getElementById("weeklyDateInput");
+const allYearSelect = document.getElementById("allYearSelect");
+const sampleDataBtn = document.getElementById("sampleDataBtn");
+
+const reportTimestamp = document.getElementById("reportTimestamp");
+const reportYear = document.getElementById("reportYear");
+const reportPeriodHeading = document.getElementById("reportPeriodHeading");
+const ledgerTableBody = document.getElementById("ledgerTableBody");
+const yearlyTableBody = document.getElementById("yearlyTableBody");
+const notesReportTitle = document.getElementById("notesReportTitle");
+const notesTableBody = document.getElementById("notesTableBody");
+const noteForm = document.getElementById("noteForm");
+const noteDateInput = document.getElementById("noteDate");
+const noteTextInput = document.getElementById("noteText");
 
 const getInsightsBtn = document.getElementById("getInsightsBtn");
 const aiInsightResult = document.getElementById("aiInsightResult");
 
 const paymentButton = document.getElementById("paymentBtn");
 const paymentMessage = document.getElementById("paymentMessage");
-
-const logoutButton = document.getElementById("logoutBtn");
 const premiumBanner = document.getElementById("premiumBanner");
+const premiumPill = document.getElementById("premiumPill");
+const logoutButton = document.getElementById("logoutBtn");
 
 const showLeaderboardBtn = document.getElementById("showLeaderboardBtn");
 const leaderboardSection = document.getElementById("leaderboardSection");
 const leaderboardList = document.getElementById("leaderboardList");
 const leaderboardMessage = document.getElementById("leaderboardMessage");
 
-const addExpenseBtn = document.getElementById("addExpenseBtn");
+const downloadExpensesBtn = document.getElementById("downloadExpensesBtn");
+const downloadStatusChip = document.getElementById("downloadStatusChip");
+
+// ========================================
+// APPLICATION STATE
+// ========================================
 
 let suggestTimer = null;
 let userPickedCategory = false;
+let selectedType = "expense";
+let activeView = "monthly"; // "monthly" | "weekly" | "daily" | "all"
+let isPremiumUser = false;
+
+let backendExpenses = [];
+let localIncomes = [];
+let localNotes = [];
+let sampleState = { enabled: false, transactions: [], notes: [] };
+
+const todayDate = new Date();
+let selectedDateISO = toLocalDateISO(todayDate);
+let selectedMonth = selectedDateISO.slice(0, 7);
+let selectedAllYear = String(todayDate.getFullYear());
 
 // ========================================
-// AUTHENTICATION
+// AUTHENTICATION & STORAGE HELPERS
 // ========================================
 
 const token = localStorage.getItem("token");
@@ -65,21 +140,186 @@ function handleError(error) {
     return false;
 }
 
-function formatCurrency(amount) {
-    return Number(amount || 0).toLocaleString("en-IN", {
-        style: "currency",
-        currency: "INR"
-    });
+function getCurrentUserId() {
+    try {
+        const storedUser = localStorage.getItem("user");
+        if (storedUser) {
+            const parsed = JSON.parse(storedUser);
+            if (parsed?.id) return String(parsed.id);
+            if (parsed?.email) return String(parsed.email);
+        }
+    } catch (_) {
+        // Ignore invalid stored JSON
+    }
+
+    try {
+        const currentToken = localStorage.getItem("token");
+        if (currentToken && currentToken.includes(".")) {
+            const payloadPart = currentToken.split(".")[1];
+            const decoded = JSON.parse(atob(payloadPart.replace(/-/g, "+").replace(/_/g, "/")));
+            if (decoded?.userId) return String(decoded.userId);
+            if (decoded?.id) return String(decoded.id);
+        }
+    } catch (_) {
+        // Ignore malformed JWT
+    }
+
+    return "default";
+}
+
+function storageKey(name) {
+    return `expense_tracker_${name}_${getCurrentUserId()}`;
+}
+
+function readJSON(key, fallback) {
+    try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+    } catch (_) {
+        return fallback;
+    }
+}
+
+function writeJSON(key, value) {
+    localStorage.setItem(key, JSON.stringify(value));
 }
 
 // ========================================
-// AI AUTO-SUGGEST CATEGORY
+// DATE & NUMBER FORMATTERS
+// ========================================
+
+function pad2(n) {
+    return String(n).padStart(2, "0");
+}
+
+function toLocalDateISO(dateInput) {
+    if (typeof dateInput === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
+        return dateInput;
+    }
+    const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+    if (Number.isNaN(d.getTime())) {
+        const now = new Date();
+        return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+    }
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+function parseLocalDate(isoDate) {
+    const [y, m, d] = isoDate.split("-").map(Number);
+    return new Date(y, m - 1, d);
+}
+
+function formatDisplayDate(isoDate) {
+    const [y, m, d] = isoDate.split("-");
+    return `${d}-${m}-${y}`;
+}
+
+function formatLongDate(isoDate) {
+    const d = parseLocalDate(isoDate);
+    return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+function formatShortDate(isoDate) {
+    const d = parseLocalDate(isoDate);
+    return `${d.getDate()} ${MONTH_NAMES[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`;
+}
+
+function formatMonthTitle(monthStr) {
+    const [y, m] = monthStr.split("-").map(Number);
+    return `${MONTH_NAMES[m - 1]} ${y}`;
+}
+
+function formatTimestamp(date) {
+    const day = date.getDate();
+    const month = MONTH_NAMES[date.getMonth()];
+    const year = date.getFullYear();
+    let hours = date.getHours();
+    const minutes = pad2(date.getMinutes());
+    const ampm = hours >= 12 ? "PM" : "AM";
+    hours = hours % 12 || 12;
+    return `${day} ${month} ${year} , ${pad2(hours)}:${minutes} ${ampm}`;
+}
+
+function formatPlainAmount(amount) {
+    return Number(amount || 0).toLocaleString("en-IN", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
+}
+
+function formatCurrency(amount) {
+    return `₹ ${formatPlainAmount(amount)}`;
+}
+
+function getWeekBounds(isoDate) {
+    const d = parseLocalDate(isoDate);
+    const dayOfWeek = d.getDay(); // 0 = Sun, 1 = Mon...
+    const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const start = new Date(d.getFullYear(), d.getMonth(), d.getDate() + diffToMonday);
+    const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+    return {
+        startISO: toLocalDateISO(start),
+        endISO: toLocalDateISO(end)
+    };
+}
+
+// ========================================
+// CATEGORY & TYPE TOGGLE
+// ========================================
+
+function populateCategoryOptions(type) {
+    const options = type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+    categorySelect.innerHTML = "";
+    options.forEach((opt) => {
+        const optionEl = document.createElement("option");
+        optionEl.value = opt.value;
+        optionEl.textContent = opt.label;
+        categorySelect.appendChild(optionEl);
+    });
+}
+
+function setTransactionType(type) {
+    selectedType = type === "income" ? "income" : "expense";
+    userPickedCategory = false;
+    aiCategoryHint.hidden = true;
+
+    typeToggleButtons.forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.type === selectedType);
+    });
+
+    populateCategoryOptions(selectedType);
+
+    if (selectedType === "income") {
+        entryFormHeading.textContent = "Add New Income";
+        amountLabel.textContent = "Income Amount (₹):";
+        descriptionInput.placeholder = "e.g., Monthly Salary";
+        addExpenseBtn.textContent = "Add Income";
+    } else {
+        entryFormHeading.textContent = "Add New Expense";
+        amountLabel.textContent = "Expense Amount (₹):";
+        descriptionInput.placeholder = "e.g., Lunch at Domino's";
+        addExpenseBtn.textContent = "Add Expense";
+    }
+}
+
+typeToggleButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+        setTransactionType(btn.dataset.type);
+    });
+});
+
+// ========================================
+// AI AUTO-SUGGEST CATEGORY (EXPENSES)
 // ========================================
 
 descriptionInput.addEventListener("input", function () {
     clearTimeout(suggestTimer);
-    const text = descriptionInput.value.trim();
+    if (selectedType !== "expense") {
+        aiCategoryHint.hidden = true;
+        return;
+    }
 
+    const text = descriptionInput.value.trim();
     if (text.length < 3) {
         aiCategoryHint.hidden = true;
         return;
@@ -97,12 +337,17 @@ descriptionInput.addEventListener("input", function () {
             );
 
             const suggested = response.data.category;
-            if (!suggested) return;
+            if (!suggested || selectedType !== "expense") return;
 
             aiCategoryHint.textContent = `🧠 AI Suggested Category: ${suggested}`;
 
             if (!userPickedCategory || categorySelect.value === "auto") {
-                categorySelect.value = suggested;
+                const hasOption = Array.from(categorySelect.options).some(
+                    (opt) => opt.value === suggested
+                );
+                if (hasOption) {
+                    categorySelect.value = suggested;
+                }
             }
         } catch (error) {
             if (handleError(error)) return;
@@ -143,13 +388,109 @@ getInsightsBtn.addEventListener("click", async function () {
 });
 
 // ========================================
-// PREMIUM STATUS UI
+// PREMIUM STATUS UI & DOWNLOAD GATING
 // ========================================
 
 function updatePremiumUI(isPremium) {
-    premiumBanner.hidden = !isPremium;
-    paymentButton.hidden = isPremium;
+    isPremiumUser = Boolean(isPremium);
+
+    premiumBanner.hidden = !isPremiumUser;
+    premiumPill.hidden = !isPremiumUser;
+    paymentButton.hidden = isPremiumUser;
+
+    // Download button must be disabled for non-premium users
+    downloadExpensesBtn.disabled = !isPremiumUser;
+
+    if (isPremiumUser) {
+        downloadExpensesBtn.title = "Download Expenses & Incomes Report (CSV)";
+        downloadStatusChip.textContent = "Download Expenses (CSV)";
+    } else {
+        downloadExpensesBtn.title = "Upgrade to Premium to download expenses";
+        downloadStatusChip.textContent = "🔒 Premium required to download";
+    }
 }
+
+// ========================================
+// DOWNLOAD REPORT AS FILE (PREMIUM ONLY)
+// ========================================
+
+function csvEscape(value) {
+    const str = String(value ?? "");
+    if (/[",\n\r]/.test(str)) {
+        return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+}
+
+downloadExpensesBtn.addEventListener("click", function () {
+    if (!isPremiumUser || downloadExpensesBtn.disabled) {
+        return;
+    }
+
+    const { rows, totalIncome, totalExpense, savings, periodLabel } = getFilteredReportData();
+    const exportRows = rows.length > 0 ? rows : getAllTransactions();
+
+    if (exportRows.length === 0) {
+        expenseMessage.className = "message error";
+        expenseMessage.textContent = "No expenses or incomes available to download.";
+        return;
+    }
+
+    const lines = [
+        ["Day to Day Expenses Report", periodLabel].map(csvEscape).join(","),
+        ["Generated At", formatTimestamp(new Date())].map(csvEscape).join(","),
+        "",
+        ["Date", "Type", "Description", "Category", "Income (INR)", "Expense (INR)"].join(",")
+    ];
+
+    let exportIncome = 0;
+    let exportExpense = 0;
+
+    exportRows
+        .slice()
+        .sort((a, b) => a.dateISO.localeCompare(b.dateISO))
+        .forEach((tx) => {
+            const isIncome = tx.type === "income";
+            if (isIncome) exportIncome += tx.amount;
+            else exportExpense += tx.amount;
+
+            lines.push(
+                [
+                    formatDisplayDate(tx.dateISO),
+                    isIncome ? "Income" : "Expense",
+                    tx.description,
+                    tx.category,
+                    isIncome ? tx.amount.toFixed(2) : "",
+                    !isIncome ? tx.amount.toFixed(2) : ""
+                ]
+                    .map(csvEscape)
+                    .join(",")
+            );
+        });
+
+    const finalIncome = rows.length > 0 ? totalIncome : exportIncome;
+    const finalExpense = rows.length > 0 ? totalExpense : exportExpense;
+    const finalSavings = rows.length > 0 ? savings : exportIncome - exportExpense;
+
+    lines.push("");
+    lines.push(["Total", "", "", "", finalIncome.toFixed(2), finalExpense.toFixed(2)].map(csvEscape).join(","));
+    lines.push(["Savings", "", "", "", "", finalSavings.toFixed(2)].map(csvEscape).join(","));
+
+    const csvContent = "\uFEFF" + lines.join("\r\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `day-to-day-expenses-${activeView}-${toLocalDateISO(new Date())}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    expenseMessage.className = "message success";
+    expenseMessage.textContent = "Report downloaded successfully.";
+});
 
 // ========================================
 // CREATE CASHFREE PAYMENT
@@ -158,6 +499,7 @@ function updatePremiumUI(isPremium) {
 paymentButton.addEventListener("click", async function () {
     try {
         paymentButton.disabled = true;
+        paymentMessage.hidden = false;
         paymentMessage.className = "message";
         paymentMessage.textContent = "Creating payment order...";
 
@@ -198,6 +540,7 @@ paymentButton.addEventListener("click", async function () {
         console.error("PAYMENT ERROR:", error);
         if (handleError(error)) return;
 
+        paymentMessage.hidden = false;
         paymentMessage.className = "message error";
         paymentMessage.textContent =
             error.response?.data?.message ||
@@ -216,6 +559,7 @@ async function verifyReturnedPayment() {
     const orderId = url.searchParams.get("order_id");
     if (!orderId) return;
 
+    paymentMessage.hidden = false;
     paymentMessage.className = "message";
     paymentMessage.textContent = "Verifying your payment. Please wait...";
 
@@ -269,10 +613,122 @@ async function loadPremiumStatus() {
         console.error("PREMIUM STATUS ERROR:", error);
         if (handleError(error)) return;
 
+        paymentMessage.hidden = false;
         paymentMessage.className = "message error";
         paymentMessage.textContent =
             error.response?.data?.message || "Unable to check Premium status.";
     }
+}
+
+// ========================================
+// LOCAL STORAGE DATA (INCOMES, OVERRIDES, NOTES, SAMPLE)
+// ========================================
+
+function loadLocalCollections() {
+    localIncomes = readJSON(storageKey("incomes"), []);
+    localNotes = readJSON(storageKey("notes"), []);
+    sampleState = readJSON(storageKey("sample"), { enabled: false, transactions: [], notes: [] });
+    updateSampleButtonUI();
+}
+
+function getDateOverrides() {
+    return readJSON(storageKey("expense_dates"), {});
+}
+
+function setDateOverride(expenseId, dateISO) {
+    const overrides = getDateOverrides();
+    overrides[String(expenseId)] = dateISO;
+    writeJSON(storageKey("expense_dates"), overrides);
+}
+
+function removeDateOverride(expenseId) {
+    const overrides = getDateOverrides();
+    if (Object.prototype.hasOwnProperty.call(overrides, String(expenseId))) {
+        delete overrides[String(expenseId)];
+        writeJSON(storageKey("expense_dates"), overrides);
+    }
+}
+
+function updateSampleButtonUI() {
+    sampleDataBtn.textContent = sampleState.enabled
+        ? "Clear Sample Data"
+        : "Load Sample Data";
+}
+
+function buildDemoSampleData() {
+    return {
+        enabled: true,
+        transactions: [
+            { id: "sample_1", source: "sample", type: "expense", dateISO: "2021-03-01", description: "Milk", category: "Milk", amount: 60 },
+            { id: "sample_2", source: "sample", type: "income", dateISO: "2021-03-04", description: "Salary", category: "Salary", amount: 40000 },
+            { id: "sample_3", source: "sample", type: "expense", dateISO: "2021-03-04", description: "Fruits", category: "Fruits", amount: 500 },
+            { id: "sample_4", source: "sample", type: "expense", dateISO: "2021-03-04", description: "Medicines", category: "Health", amount: 50 },
+            { id: "sample_5", source: "sample", type: "income", dateISO: "2021-03-05", description: "Salary", category: "Salary", amount: 20000 },
+            { id: "sample_6", source: "sample", type: "expense", dateISO: "2021-03-05", description: "Milk", category: "Milk", amount: 60 },
+            { id: "sample_7", source: "sample", type: "expense", dateISO: "2021-03-05", description: "Fees", category: "Education", amount: 4000 },
+            { id: "sample_8", source: "sample", type: "expense", dateISO: "2021-03-05", description: "Party", category: "Birthday Treat", amount: 500 },
+            { id: "sample_9", source: "sample", type: "expense", dateISO: "2021-03-05", description: "Travel -#card", category: "Auto And Transport", amount: 500 }
+        ],
+        notes: [
+            { id: "sample_note_1", source: "sample", dateISO: "2021-02-11", text: "Gave advance to construction." },
+            { id: "sample_note_2", source: "sample", dateISO: "2021-02-16", text: "Electricity bill reminder" },
+            { id: "sample_note_3", source: "sample", dateISO: "2021-02-17", text: "Monthly budget review" },
+            { id: "sample_note_4", source: "sample", dateISO: "2021-02-18", text: "School fees due" }
+        ]
+    };
+}
+
+sampleDataBtn.addEventListener("click", () => {
+    if (sampleState.enabled) {
+        sampleState = { enabled: false, transactions: [], notes: [] };
+        writeJSON(storageKey("sample"), sampleState);
+        selectedDateISO = toLocalDateISO(new Date());
+        selectedMonth = selectedDateISO.slice(0, 7);
+        selectedAllYear = String(new Date().getFullYear());
+    } else {
+        sampleState = buildDemoSampleData();
+        writeJSON(storageKey("sample"), sampleState);
+        activeView = "monthly";
+        selectedMonth = "2021-03";
+        selectedDateISO = "2021-03-05";
+        selectedAllYear = "2021";
+    }
+    updateSampleButtonUI();
+    syncFilterInputs();
+    renderAllReports();
+});
+
+// ========================================
+// COMBINED TRANSACTIONS & NOTES ACCESSORS
+// ========================================
+
+function getAllTransactions() {
+    const overrides = getDateOverrides();
+    const expenses = backendExpenses.map((expense) => ({
+        id: expense.id,
+        source: "backend",
+        type: "expense",
+        amount: Number(expense.expenseamount) || 0,
+        description: expense.description || "",
+        category: expense.category || "Other",
+        dateISO: overrides[String(expense.id)] || toLocalDateISO(expense.createdAt || new Date()),
+        createdAt: expense.createdAt
+    }));
+
+    const incomes = localIncomes.map((inc) => ({
+        ...inc,
+        source: "local",
+        type: "income",
+        amount: Number(inc.amount) || 0
+    }));
+
+    const sampleTx = sampleState.enabled ? sampleState.transactions : [];
+    return [...expenses, ...incomes, ...sampleTx];
+}
+
+function getAllNotes() {
+    const sampleNotes = sampleState.enabled ? sampleState.notes : [];
+    return [...localNotes, ...sampleNotes];
 }
 
 // ========================================
@@ -286,38 +742,11 @@ async function getExpenses() {
             getAuthConfig()
         );
 
-        const expenses = response.data.expenses;
-        expenseList.innerHTML = "";
-        expenseMessage.textContent = "";
+        backendExpenses = Array.isArray(response.data.expenses)
+            ? response.data.expenses
+            : [];
 
-        if (!Array.isArray(expenses) || expenses.length === 0) {
-            const li = document.createElement("li");
-            li.textContent = "No expenses found.";
-            expenseList.appendChild(li);
-            return;
-        }
-
-        expenses.forEach((expense) => {
-            const li = document.createElement("li");
-            li.className = "expense-item";
-
-            const expenseDetails = document.createElement("span");
-            expenseDetails.className = "expense-details";
-            expenseDetails.textContent =
-                `${formatCurrency(expense.expenseamount)} - ${expense.description} - ${expense.category}`;
-
-            const deleteButton = document.createElement("button");
-            deleteButton.type = "button";
-            deleteButton.textContent = "Delete";
-            deleteButton.className = "delete-btn";
-            deleteButton.addEventListener("click", function () {
-                deleteExpense(expense.id);
-            });
-
-            li.appendChild(expenseDetails);
-            li.appendChild(deleteButton);
-            expenseList.appendChild(li);
-        });
+        renderAllReports();
     } catch (error) {
         console.error("GET EXPENSES ERROR:", error);
         if (handleError(error)) return;
@@ -325,38 +754,78 @@ async function getExpenses() {
         expenseMessage.className = "message error";
         expenseMessage.textContent =
             error.response?.data?.message || "Failed to fetch expenses.";
+        renderAllReports();
     }
 }
 
 // ========================================
-// CREATE EXPENSE
+// CREATE EXPENSE OR INCOME
 // ========================================
 
 expenseForm.addEventListener("submit", async function (event) {
     event.preventDefault();
 
-    const expenseamount = Number(amountInput.value);
+    const amount = Number(amountInput.value);
     const description = descriptionInput.value.trim();
     const category = categorySelect.value;
+    const dateISO = entryDateInput.value || toLocalDateISO(new Date());
 
+    if (!Number.isFinite(amount) || amount <= 0 || !description) {
+        expenseMessage.className = "message error";
+        expenseMessage.textContent = "Please enter a valid amount and description.";
+        return;
+    }
+
+    if (selectedType === "income") {
+        const newIncome = {
+            id: `inc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            source: "local",
+            type: "income",
+            amount,
+            description,
+            category: category || "Salary",
+            dateISO
+        };
+
+        localIncomes.push(newIncome);
+        writeJSON(storageKey("incomes"), localIncomes);
+
+        expenseMessage.className = "message success";
+        expenseMessage.textContent = "Income added successfully.";
+
+        expenseForm.reset();
+        entryDateInput.value = dateISO;
+        focusPeriodForDate(dateISO);
+        renderAllReports();
+        return;
+    }
+
+    // Backend Expense creation
     try {
         addExpenseBtn.disabled = true;
 
         const response = await axios.post(
             `${API_URL}/api/expenses`,
-            { expenseamount, description, category },
+            { expenseamount: amount, description, category },
             getAuthConfig()
         );
+
+        const created = response.data.expense;
+        if (created?.id && dateISO !== toLocalDateISO(created.createdAt || new Date())) {
+            setDateOverride(created.id, dateISO);
+        }
 
         expenseMessage.className = "message success";
         expenseMessage.textContent =
             response.data.message || "Expense added successfully.";
 
         expenseForm.reset();
+        entryDateInput.value = dateISO;
         categorySelect.value = "auto";
         userPickedCategory = false;
         aiCategoryHint.hidden = true;
 
+        focusPeriodForDate(dateISO);
         await getExpenses();
 
         if (!leaderboardSection.hidden) {
@@ -374,20 +843,46 @@ expenseForm.addEventListener("submit", async function (event) {
     }
 });
 
+function focusPeriodForDate(dateISO) {
+    selectedDateISO = dateISO;
+    selectedMonth = dateISO.slice(0, 7);
+    selectedAllYear = dateISO.slice(0, 4);
+    syncFilterInputs();
+}
+
 // ========================================
-// DELETE EXPENSE
+// DELETE EXPENSE / INCOME / SAMPLE
 // ========================================
 
-async function deleteExpense(id) {
-    const confirmDelete = confirm("Are you sure you want to delete this expense?");
-    if (!confirmDelete) return;
+async function deleteTransaction(tx) {
+    const label = tx.type === "income" ? "income" : "expense";
+    if (!confirm(`Are you sure you want to delete this ${label}?`)) {
+        return;
+    }
+
+    if (tx.source === "sample") {
+        sampleState.transactions = sampleState.transactions.filter((item) => item.id !== tx.id);
+        writeJSON(storageKey("sample"), sampleState);
+        renderAllReports();
+        return;
+    }
+
+    if (tx.source === "local") {
+        localIncomes = localIncomes.filter((item) => item.id !== tx.id);
+        writeJSON(storageKey("incomes"), localIncomes);
+        expenseMessage.className = "message success";
+        expenseMessage.textContent = "Income deleted successfully.";
+        renderAllReports();
+        return;
+    }
 
     try {
         const response = await axios.delete(
-            `${API_URL}/api/expenses/${id}`,
+            `${API_URL}/api/expenses/${tx.id}`,
             getAuthConfig()
         );
 
+        removeDateOverride(tx.id);
         expenseMessage.className = "message success";
         expenseMessage.textContent =
             response.data.message || "Expense deleted successfully.";
@@ -405,6 +900,467 @@ async function deleteExpense(id) {
                 error.response?.data?.message || "Failed to delete expense.";
         }
     }
+}
+
+// ========================================
+// FILTERING: ALL / DAILY / WEEKLY / MONTHLY
+// ========================================
+
+function getActiveYear() {
+    if (activeView === "monthly") return selectedMonth.slice(0, 4);
+    if (activeView === "daily" || activeView === "weekly") return selectedDateISO.slice(0, 4);
+    return selectedAllYear;
+}
+
+function getFilteredReportData() {
+    const allTx = getAllTransactions();
+    let rows = [];
+    let periodLabel = "";
+    const activeYear = getActiveYear();
+
+    if (activeView === "daily") {
+        rows = allTx.filter((tx) => tx.dateISO === selectedDateISO);
+        periodLabel = formatLongDate(selectedDateISO);
+    } else if (activeView === "weekly") {
+        const { startISO, endISO } = getWeekBounds(selectedDateISO);
+        rows = allTx.filter((tx) => tx.dateISO >= startISO && tx.dateISO <= endISO);
+        periodLabel = `Week: ${formatShortDate(startISO)} – ${formatShortDate(endISO)}`;
+    } else if (activeView === "monthly") {
+        rows = allTx.filter((tx) => tx.dateISO.startsWith(selectedMonth));
+        periodLabel = formatMonthTitle(selectedMonth);
+    } else {
+        rows = allTx.slice();
+        periodLabel = "All Expenses & Incomes";
+    }
+
+    rows.sort((a, b) => a.dateISO.localeCompare(b.dateISO));
+
+    let totalIncome = 0;
+    let totalExpense = 0;
+    rows.forEach((tx) => {
+        if (tx.type === "income") totalIncome += tx.amount;
+        else totalExpense += tx.amount;
+    });
+
+    return {
+        rows,
+        totalIncome,
+        totalExpense,
+        savings: totalIncome - totalExpense,
+        activeYear,
+        periodLabel
+    };
+}
+
+function populateYearSelect() {
+    const years = new Set([String(new Date().getFullYear()), selectedAllYear]);
+    getAllTransactions().forEach((tx) => years.add(tx.dateISO.slice(0, 4)));
+    getAllNotes().forEach((n) => years.add(n.dateISO.slice(0, 4)));
+
+    const sortedYears = Array.from(years).sort((a, b) => b.localeCompare(a));
+    allYearSelect.innerHTML = "";
+    sortedYears.forEach((y) => {
+        const opt = document.createElement("option");
+        opt.value = y;
+        opt.textContent = `Year: ${y}`;
+        allYearSelect.appendChild(opt);
+    });
+    allYearSelect.value = selectedAllYear;
+}
+
+function syncFilterInputs() {
+    viewTabs.forEach((tab) => {
+        const isActive = tab.dataset.view === activeView;
+        tab.classList.toggle("active", isActive);
+        tab.setAttribute("aria-selected", String(isActive));
+    });
+
+    monthlyInput.hidden = activeView !== "monthly";
+    dailyDateInput.hidden = activeView !== "daily";
+    weeklyDateInput.hidden = activeView !== "weekly";
+    allYearSelect.hidden = activeView !== "all";
+    prevPeriodBtn.hidden = activeView === "all";
+    nextPeriodBtn.hidden = activeView === "all";
+
+    monthlyInput.value = selectedMonth;
+    dailyDateInput.value = selectedDateISO;
+    weeklyDateInput.value = selectedDateISO;
+    populateYearSelect();
+}
+
+viewTabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+        activeView = tab.dataset.view;
+        syncFilterInputs();
+        renderAllReports();
+    });
+});
+
+monthlyInput.addEventListener("change", () => {
+    if (monthlyInput.value) {
+        selectedMonth = monthlyInput.value;
+        selectedAllYear = selectedMonth.slice(0, 4);
+        renderAllReports();
+    }
+});
+
+dailyDateInput.addEventListener("change", () => {
+    if (dailyDateInput.value) {
+        selectedDateISO = dailyDateInput.value;
+        selectedMonth = selectedDateISO.slice(0, 7);
+        selectedAllYear = selectedDateISO.slice(0, 4);
+        renderAllReports();
+    }
+});
+
+weeklyDateInput.addEventListener("change", () => {
+    if (weeklyDateInput.value) {
+        selectedDateISO = weeklyDateInput.value;
+        selectedMonth = selectedDateISO.slice(0, 7);
+        selectedAllYear = selectedDateISO.slice(0, 4);
+        renderAllReports();
+    }
+});
+
+allYearSelect.addEventListener("change", () => {
+    selectedAllYear = allYearSelect.value;
+    renderAllReports();
+});
+
+function stepPeriod(delta) {
+    if (activeView === "monthly") {
+        const [y, m] = selectedMonth.split("-").map(Number);
+        const shifted = new Date(y, m - 1 + delta, 1);
+        selectedMonth = `${shifted.getFullYear()}-${pad2(shifted.getMonth() + 1)}`;
+        selectedAllYear = String(shifted.getFullYear());
+    } else if (activeView === "daily") {
+        const d = parseLocalDate(selectedDateISO);
+        d.setDate(d.getDate() + delta);
+        selectedDateISO = toLocalDateISO(d);
+        selectedMonth = selectedDateISO.slice(0, 7);
+        selectedAllYear = selectedDateISO.slice(0, 4);
+    } else if (activeView === "weekly") {
+        const d = parseLocalDate(selectedDateISO);
+        d.setDate(d.getDate() + delta * 7);
+        selectedDateISO = toLocalDateISO(d);
+        selectedMonth = selectedDateISO.slice(0, 7);
+        selectedAllYear = selectedDateISO.slice(0, 4);
+    }
+    syncFilterInputs();
+    renderAllReports();
+}
+
+prevPeriodBtn.addEventListener("click", () => stepPeriod(-1));
+nextPeriodBtn.addEventListener("click", () => stepPeriod(1));
+
+// ========================================
+// RENDER REPORT SHEET (MAIN, YEARLY, NOTES)
+// ========================================
+
+function renderAllReports() {
+    populateYearSelect();
+    reportTimestamp.textContent = formatTimestamp(new Date());
+
+    const { rows, totalIncome, totalExpense, savings, activeYear, periodLabel } =
+        getFilteredReportData();
+
+    reportYear.textContent = activeYear;
+    reportPeriodHeading.textContent = periodLabel;
+
+    renderMainLedgerTable(rows, totalIncome, totalExpense, savings);
+    renderYearlyReportTable(activeYear);
+    renderNotesReportTable(activeYear);
+}
+
+function renderMainLedgerTable(rows, totalIncome, totalExpense, savings) {
+    ledgerTableBody.innerHTML = "";
+
+    if (rows.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 6;
+        td.className = "empty-cell";
+        td.textContent =
+            "No expenses or incomes found for this period. Add an entry above or click 'Load Sample Data' to preview.";
+        tr.appendChild(td);
+        ledgerTableBody.appendChild(tr);
+    } else {
+        // Group rows by dateISO
+        const grouped = new Map();
+        rows.forEach((tx) => {
+            if (!grouped.has(tx.dateISO)) {
+                grouped.set(tx.dateISO, []);
+            }
+            grouped.get(tx.dateISO).push(tx);
+        });
+
+        let rowIndex = 0;
+
+        grouped.forEach((dayRows, dateISO) => {
+            let dayIncome = 0;
+            let dayExpense = 0;
+
+            dayRows.forEach((tx) => {
+                const isIncome = tx.type === "income";
+                if (isIncome) dayIncome += tx.amount;
+                else dayExpense += tx.amount;
+
+                const tr = document.createElement("tr");
+                tr.className = rowIndex % 2 === 0 ? "tx-row-even" : "tx-row-odd";
+                rowIndex += 1;
+
+                const dateCell = document.createElement("td");
+                dateCell.className = "col-date";
+                dateCell.textContent = formatDisplayDate(dateISO);
+
+                const descCell = document.createElement("td");
+                descCell.textContent = tx.description;
+                const badge = document.createElement("span");
+                badge.className = `type-badge ${isIncome ? "income" : "expense"}`;
+                badge.textContent = isIncome ? "Income" : "Expense";
+                descCell.appendChild(badge);
+
+                const catCell = document.createElement("td");
+                catCell.textContent = tx.category;
+
+                const incomeCell = document.createElement("td");
+                incomeCell.className = "col-amount";
+                incomeCell.textContent = isIncome ? formatPlainAmount(tx.amount) : "";
+
+                const expenseCell = document.createElement("td");
+                expenseCell.className = "col-amount";
+                expenseCell.textContent = !isIncome ? formatPlainAmount(tx.amount) : "";
+
+                const actionCell = document.createElement("td");
+                actionCell.className = "col-action";
+                const delBtn = document.createElement("button");
+                delBtn.type = "button";
+                delBtn.className = "btn-danger-ghost";
+                delBtn.title = "Delete entry";
+                delBtn.textContent = "Delete";
+                delBtn.addEventListener("click", () => deleteTransaction(tx));
+                actionCell.appendChild(delBtn);
+
+                tr.appendChild(dateCell);
+                tr.appendChild(descCell);
+                tr.appendChild(catCell);
+                tr.appendChild(incomeCell);
+                tr.appendChild(expenseCell);
+                tr.appendChild(actionCell);
+                ledgerTableBody.appendChild(tr);
+            });
+
+            // Daily subtotal row (matching mockup)
+            const subTr = document.createElement("tr");
+            subTr.className = "subtotal-row";
+
+            for (let i = 0; i < 3; i += 1) {
+                subTr.appendChild(document.createElement("td"));
+            }
+
+            const subIncome = document.createElement("td");
+            subIncome.className = "col-amount";
+            subIncome.textContent = formatPlainAmount(dayIncome);
+
+            const subExpense = document.createElement("td");
+            subExpense.className = "col-amount";
+            subExpense.textContent = formatPlainAmount(dayExpense);
+
+            subTr.appendChild(subIncome);
+            subTr.appendChild(subExpense);
+            subTr.appendChild(document.createElement("td"));
+            ledgerTableBody.appendChild(subTr);
+        });
+    }
+
+    // Grand Total Row
+    const totalTr = document.createElement("tr");
+    totalTr.className = "grand-total-row";
+    for (let i = 0; i < 3; i += 1) {
+        totalTr.appendChild(document.createElement("td"));
+    }
+
+    const totalIncCell = document.createElement("td");
+    totalIncCell.className = "col-amount income-text";
+    totalIncCell.textContent = formatCurrency(totalIncome);
+
+    const totalExpCell = document.createElement("td");
+    totalExpCell.className = "col-amount expense-text";
+    totalExpCell.textContent = formatCurrency(totalExpense);
+
+    totalTr.appendChild(totalIncCell);
+    totalTr.appendChild(totalExpCell);
+    totalTr.appendChild(document.createElement("td"));
+    ledgerTableBody.appendChild(totalTr);
+
+    // Savings Row
+    const savingsTr = document.createElement("tr");
+    savingsTr.className = "savings-row";
+    const savingsCell = document.createElement("td");
+    savingsCell.colSpan = 6;
+    savingsCell.className = savings >= 0 ? "savings-text" : "expense-text";
+    savingsCell.textContent = `Savings = ${formatCurrency(savings)}`;
+    savingsTr.appendChild(savingsCell);
+    ledgerTableBody.appendChild(savingsTr);
+}
+
+function renderYearlyReportTable(activeYear) {
+    yearlyTableBody.innerHTML = "";
+    const allTx = getAllTransactions().filter((tx) => tx.dateISO.startsWith(`${activeYear}-`));
+
+    const monthlyMap = new Map();
+    allTx.forEach((tx) => {
+        const monthIdx = Number(tx.dateISO.slice(5, 7)) - 1;
+        if (!monthlyMap.has(monthIdx)) {
+            monthlyMap.set(monthIdx, { income: 0, expense: 0 });
+        }
+        const entry = monthlyMap.get(monthIdx);
+        if (tx.type === "income") entry.income += tx.amount;
+        else entry.expense += tx.amount;
+    });
+
+    const sortedMonths = Array.from(monthlyMap.keys()).sort((a, b) => a - b);
+
+    let yearIncome = 0;
+    let yearExpense = 0;
+
+    if (sortedMonths.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 4;
+        td.className = "empty-cell";
+        td.textContent = `No transactions recorded in ${activeYear}.`;
+        tr.appendChild(td);
+        yearlyTableBody.appendChild(tr);
+    } else {
+        sortedMonths.forEach((monthIdx, idx) => {
+            const { income, expense } = monthlyMap.get(monthIdx);
+            const savings = income - expense;
+            yearIncome += income;
+            yearExpense += expense;
+
+            const tr = document.createElement("tr");
+            tr.className = idx % 2 === 0 ? "tx-row-even" : "tx-row-odd";
+
+            const monthCell = document.createElement("td");
+            monthCell.textContent = MONTH_NAMES[monthIdx];
+
+            const incCell = document.createElement("td");
+            incCell.className = "col-amount";
+            incCell.textContent = formatPlainAmount(income);
+
+            const expCell = document.createElement("td");
+            expCell.className = "col-amount";
+            expCell.textContent = formatPlainAmount(expense);
+
+            const savCell = document.createElement("td");
+            savCell.className = "col-amount";
+            savCell.textContent = formatPlainAmount(savings);
+
+            tr.appendChild(monthCell);
+            tr.appendChild(incCell);
+            tr.appendChild(expCell);
+            tr.appendChild(savCell);
+            yearlyTableBody.appendChild(tr);
+        });
+    }
+
+    const yearSavings = yearIncome - yearExpense;
+    const totalTr = document.createElement("tr");
+    totalTr.className = "grand-total-row";
+
+    totalTr.appendChild(document.createElement("td"));
+
+    const yIncCell = document.createElement("td");
+    yIncCell.className = "col-amount income-text";
+    yIncCell.textContent = formatCurrency(yearIncome);
+
+    const yExpCell = document.createElement("td");
+    yExpCell.className = "col-amount expense-text";
+    yExpCell.textContent = formatCurrency(yearExpense);
+
+    const ySavCell = document.createElement("td");
+    ySavCell.className = `col-amount ${yearSavings >= 0 ? "savings-text" : "expense-text"}`;
+    ySavCell.textContent = formatCurrency(yearSavings);
+
+    totalTr.appendChild(yIncCell);
+    totalTr.appendChild(yExpCell);
+    totalTr.appendChild(ySavCell);
+    yearlyTableBody.appendChild(totalTr);
+}
+
+function renderNotesReportTable(activeYear) {
+    notesReportTitle.textContent = `Notes Report ${activeYear}`;
+    notesTableBody.innerHTML = "";
+
+    const yearNotes = getAllNotes()
+        .filter((n) => n.dateISO.startsWith(`${activeYear}-`))
+        .sort((a, b) => a.dateISO.localeCompare(b.dateISO));
+
+    if (yearNotes.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 3;
+        td.className = "empty-cell";
+        td.textContent = `No notes for ${activeYear}. Add a note below.`;
+        tr.appendChild(td);
+        notesTableBody.appendChild(tr);
+        return;
+    }
+
+    yearNotes.forEach((note, idx) => {
+        const tr = document.createElement("tr");
+        tr.className = idx % 2 === 0 ? "tx-row-even" : "tx-row-odd";
+
+        const dateCell = document.createElement("td");
+        dateCell.className = "col-date";
+        dateCell.textContent = formatDisplayDate(note.dateISO);
+
+        const textCell = document.createElement("td");
+        textCell.textContent = note.text;
+
+        const actionCell = document.createElement("td");
+        actionCell.className = "col-action";
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn-danger-ghost";
+        delBtn.textContent = "Delete";
+        delBtn.addEventListener("click", () => deleteNote(note));
+        actionCell.appendChild(delBtn);
+
+        tr.appendChild(dateCell);
+        tr.appendChild(textCell);
+        tr.appendChild(actionCell);
+        notesTableBody.appendChild(tr);
+    });
+}
+
+noteForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const dateISO = noteDateInput.value || toLocalDateISO(new Date());
+    const text = noteTextInput.value.trim();
+    if (!text) return;
+
+    localNotes.push({
+        id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        source: "local",
+        dateISO,
+        text
+    });
+    writeJSON(storageKey("notes"), localNotes);
+    noteTextInput.value = "";
+    renderNotesReportTable(getActiveYear());
+});
+
+function deleteNote(note) {
+    if (note.source === "sample") {
+        sampleState.notes = sampleState.notes.filter((n) => n.id !== note.id);
+        writeJSON(storageKey("sample"), sampleState);
+    } else {
+        localNotes = localNotes.filter((n) => n.id !== note.id);
+        writeJSON(storageKey("notes"), localNotes);
+    }
+    renderNotesReportTable(getActiveYear());
 }
 
 // ========================================
@@ -427,10 +1383,6 @@ showLeaderboardBtn.addEventListener("click", async function () {
     showLeaderboardBtn.disabled = false;
     showLeaderboardBtn.textContent = "Hide Leaderboard";
 });
-
-// ========================================
-// LOAD ALL USERS LEADERBOARD
-// ========================================
 
 async function loadLeaderboard() {
     try {
@@ -497,6 +1449,14 @@ logoutButton.addEventListener("click", function () {
 
 async function initializeDashboard() {
     if (!token) return;
+
+    entryDateInput.value = selectedDateISO;
+    noteDateInput.value = selectedDateISO;
+    setTransactionType("expense");
+    updatePremiumUI(false);
+    loadLocalCollections();
+    syncFilterInputs();
+    renderAllReports();
 
     await verifyReturnedPayment();
     await loadPremiumStatus();

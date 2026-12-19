@@ -4,287 +4,244 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Expense Tracker</title>
+    <title>Day to Day Expenses - Dashboard</title>
 
     <!-- Cashfree SDK -->
     <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
 
-    <style>
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: Arial, sans-serif;
-            max-width: 900px;
-            margin: 30px auto;
-            padding: 20px;
-            background: #f8fafc;
-            color: #222;
-        }
-
-        h1, h2 {
-            margin-bottom: 15px;
-        }
-
-        button {
-            padding: 10px 16px;
-            border: none;
-            border-radius: 6px;
-            background: #2563eb;
-            color: white;
-            cursor: pointer;
-            margin: 5px 3px;
-        }
-
-        button:hover {
-            opacity: 0.9;
-        }
-
-        button:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-        }
-
-        input, select {
-            display: block;
-            width: 100%;
-            max-width: 400px;
-            padding: 10px;
-            margin: 8px 0 15px;
-            border: 1px solid #ccc;
-            border-radius: 5px;
-        }
-
-        .premium-box {
-            background: #e6fff0;
-            border: 1px solid #20a464;
-            color: #08783d;
-            padding: 18px;
-            margin: 20px 0;
-            border-radius: 8px;
-        }
-
-        .section {
-            background: white;
-            padding: 20px;
-            margin-top: 20px;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-        }
-
-        .ai-hint {
-            font-size: 13px;
-            color: #3730a3;
-            background: #eef2ff;
-            border: 1px solid #c7d2fe;
-            padding: 6px 10px;
-            border-radius: 6px;
-            display: inline-block;
-            margin: -6px 0 12px;
-        }
-
-        .ai-insight-box {
-            background: #f8fafc;
-            border-left: 4px solid #2563eb;
-            padding: 12px;
-            border-radius: 4px;
-            margin-top: 12px;
-            line-height: 1.5;
-        }
-
-        .expense-item {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            padding: 12px;
-            margin: 10px 0;
-            background: #f1f5f9;
-            border-radius: 6px;
-        }
-
-        .expense-details {
-            overflow-wrap: anywhere;
-        }
-
-        .delete-btn {
-            background: #dc2626;
-            flex-shrink: 0;
-        }
-
-        .logout-btn {
-            background: #475569;
-        }
-
-        .leaderboard-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 15px;
-        }
-
-        .leaderboard-table th,
-        .leaderboard-table td {
-            padding: 12px;
-            border: 1px solid #ddd;
-            text-align: left;
-        }
-
-        .leaderboard-table th {
-            background: #e2e8f0;
-        }
-
-        .leaderboard-table tr:nth-child(even) {
-            background: #f8fafc;
-        }
-
-        .message {
-            margin: 12px 0;
-            font-weight: 500;
-        }
-
-        .success {
-            color: #08783d;
-        }
-
-        .error {
-            color: #dc2626;
-        }
-
-        [hidden] {
-            display: none !important;
-        }
-
-        @media (max-width: 600px) {
-            body {
-                margin: 10px auto;
-                padding: 12px;
-            }
-
-            .expense-item {
-                align-items: flex-start;
-            }
-
-            .leaderboard-table th,
-            .leaderboard-table td {
-                padding: 8px;
-                font-size: 13px;
-            }
-        }
-    </style>
+    <!-- Dashboard Styles -->
+    <link rel="stylesheet" href="dashboard.css">
 </head>
 
 <body>
+    <div class="app-shell">
 
-    <h1>Expense Tracker</h1>
+        <!-- TOP BAR -->
+        <header class="top-bar">
+            <div class="brand-group">
+                <h1 class="brand-title">Expense Tracker</h1>
+                <span id="premiumPill" class="premium-pill" hidden>👑 Premium User</span>
+            </div>
 
-    <!-- PREMIUM STATUS -->
-    <section id="premiumBanner" class="premium-box" hidden>
-        <h2>👑 You are a Premium User!</h2>
-        <p>Your Premium account is active. Enjoy your premium experience.</p>
-    </section>
+            <div class="top-actions">
+                <button type="button" id="paymentBtn" class="btn-premium">
+                    Upgrade to Premium - ₹1 Test Payment
+                </button>
+                <button type="button" id="logoutBtn" class="logout-btn">Logout</button>
+            </div>
+        </header>
 
-    <!-- PAYMENT SECTION -->
-    <section class="section">
-        <h2>Upgrade Your Account</h2>
-        <p>Become a Premium User and unlock premium features.</p>
-        <button type="button" id="paymentBtn">
-            Upgrade to Premium - ₹1 Test Payment
+        <!-- PREMIUM STATUS BANNER -->
+        <section id="premiumBanner" class="premium-box" hidden>
+            <h2>👑 You are a Premium User!</h2>
+            <p>Your Premium account is active. You can download your expense &amp; income reports anytime.</p>
+        </section>
+
+        <p id="paymentMessage" class="message" hidden></p>
+
+        <!-- ADD EXPENSE / INCOME -->
+        <section class="card">
+            <div class="card-header">
+                <h2 id="entryFormHeading">Add Expense / Income</h2>
+                <div class="type-toggle" role="group" aria-label="Transaction Type">
+                    <button type="button" class="type-toggle-btn active" data-type="expense">Expense</button>
+                    <button type="button" class="type-toggle-btn" data-type="income">Income</button>
+                </div>
+            </div>
+
+            <form id="expenseForm">
+                <div class="entry-form-grid">
+                    <div class="form-field">
+                        <label for="expenceamount" id="amountLabel">Expense Amount (₹):</label>
+                        <input
+                            type="number"
+                            id="expenceamount"
+                            min="0.01"
+                            step="0.01"
+                            placeholder="e.g., 500"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-field">
+                        <label for="description">Description:</label>
+                        <input
+                            type="text"
+                            id="description"
+                            placeholder="e.g., Lunch at Domino's"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-field">
+                        <label for="category">Category:</label>
+                        <select id="category"></select>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="entryDate">Date:</label>
+                        <input type="date" id="entryDate" required>
+                    </div>
+                </div>
+
+                <div id="aiCategoryHint" class="ai-hint" hidden></div>
+
+                <div class="form-actions">
+                    <button type="submit" id="addExpenseBtn">Add Expense</button>
+                </div>
+            </form>
+
+            <p id="expenseMessage" class="message"></p>
+        </section>
+
+        <!-- FILTER TOOLBAR (ALL / DAILY / WEEKLY / MONTHLY) -->
+        <section class="filter-toolbar" aria-label="Report period filters">
+            <div class="view-tabs" role="tablist" aria-label="View basis">
+                <button type="button" class="view-tab active" data-view="monthly" role="tab" aria-selected="true">Monthly</button>
+                <button type="button" class="view-tab" data-view="weekly" role="tab" aria-selected="false">Weekly</button>
+                <button type="button" class="view-tab" data-view="daily" role="tab" aria-selected="false">Daily</button>
+                <button type="button" class="view-tab" data-view="all" role="tab" aria-selected="false">All</button>
+            </div>
+
+            <div class="period-controls" id="periodControls">
+                <button type="button" id="prevPeriodBtn" class="nav-step-btn" title="Previous period">◀</button>
+                <input type="month" id="monthlyInput" aria-label="Select month">
+                <input type="date" id="dailyDateInput" aria-label="Select day" hidden>
+                <input type="date" id="weeklyDateInput" aria-label="Select date in week" hidden>
+                <select id="allYearSelect" aria-label="Select year for Yearly and Notes reports" hidden></select>
+                <button type="button" id="nextPeriodBtn" class="nav-step-btn" title="Next period">▶</button>
+                <button type="button" id="sampleDataBtn" class="btn-secondary">Load Sample Data</button>
+            </div>
+        </section>
+
+        <!-- DAY TO DAY EXPENSES REPORT SHEET -->
+        <main class="report-sheet" id="reportSheet">
+            <h2 class="report-main-title">Day to Day Expenses</h2>
+            <p id="reportTimestamp" class="report-timestamp"></p>
+            <div id="reportYear" class="report-year"></div>
+            <div id="reportPeriodHeading" class="report-period-heading"></div>
+
+            <div class="table-scroll">
+                <table class="report-table" aria-label="Day to day expenses and income report">
+                    <thead>
+                        <tr>
+                            <th class="col-date">Date</th>
+                            <th>Description</th>
+                            <th>Category</th>
+                            <th class="col-amount">Income</th>
+                            <th class="col-amount">Expense</th>
+                            <th class="col-action">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ledgerTableBody"></tbody>
+                </table>
+            </div>
+
+            <!-- YEARLY REPORT -->
+            <section class="report-section-block">
+                <h3 class="report-sub-title">Yearly Report</h3>
+                <div class="table-scroll">
+                    <table class="report-table" aria-label="Yearly report">
+                        <thead>
+                            <tr>
+                                <th>Month</th>
+                                <th class="col-amount">Income</th>
+                                <th class="col-amount">Expense</th>
+                                <th class="col-amount">Savings</th>
+                            </tr>
+                        </thead>
+                        <tbody id="yearlyTableBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- NOTES REPORT -->
+            <section class="report-section-block">
+                <h3 id="notesReportTitle" class="report-sub-title">Notes Report</h3>
+                <div class="table-scroll">
+                    <table class="report-table" aria-label="Notes report">
+                        <thead>
+                            <tr>
+                                <th class="col-date">Date</th>
+                                <th>Notes</th>
+                                <th class="col-action">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="notesTableBody"></tbody>
+                    </table>
+                </div>
+
+                <form id="noteForm" class="notes-toolbar">
+                    <input type="date" id="noteDate" required aria-label="Note date">
+                    <input type="text" id="noteText" placeholder="Add a quick note (e.g., Gave advance to construction.)" required aria-label="Note content">
+                    <button type="submit" id="addNoteBtn">Add Note</button>
+                </form>
+            </section>
+        </main>
+
+        <!-- AI SPENDING INSIGHTS -->
+        <section class="card">
+            <div class="card-header">
+                <h2>🧠 AI Spending Insights</h2>
+            </div>
+            <p style="margin: 0 0 12px; font-size: 14px; color: #475569;">
+                Get an AI summary and saving tip based on your tracked expenses.
+            </p>
+            <button type="button" id="getInsightsBtn">Get AI Insights</button>
+            <div id="aiInsightResult" class="ai-insight-box" hidden></div>
+        </section>
+
+        <!-- LEADERBOARD -->
+        <section class="card">
+            <div class="card-header">
+                <h2>🏆 Expense Leaderboard</h2>
+            </div>
+            <p style="margin: 0 0 12px; font-size: 14px; color: #475569;">
+                See how your total expenses compare with other users.
+            </p>
+            <button type="button" id="showLeaderboardBtn">Show Leaderboard</button>
+
+            <div id="leaderboardSection" hidden>
+                <table class="leaderboard-table">
+                    <thead>
+                        <tr>
+                            <th>Rank</th>
+                            <th>User Name</th>
+                            <th>Total Expenses</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboardList"></tbody>
+                </table>
+                <p id="leaderboardMessage" class="message"></p>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- FLOATING DOWNLOAD BUTTON (DISABLED FOR NON-PREMIUM USER) -->
+    <div class="download-fab-wrap">
+        <span id="downloadStatusChip" class="download-status-chip">🔒 Premium required to download</span>
+        <button
+            type="button"
+            id="downloadExpensesBtn"
+            class="download-fab"
+            disabled
+            aria-label="Download expenses report"
+            title="Upgrade to Premium to download expenses"
+        >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 4v12"></path>
+                <path d="M7 11l5 5 5-5"></path>
+                <path d="M5 20h14"></path>
+            </svg>
         </button>
-        <p id="paymentMessage" class="message"></p>
-    </section>
-
-    <!-- LOGOUT -->
-    <button type="button" id="logoutBtn" class="logout-btn">Logout</button>
-
-    <hr>
-
-    <!-- ADD EXPENSE -->
-    <section class="section">
-        <h2>Add New Expense</h2>
-
-        <form id="expenseForm">
-            <label for="expenceamount">Expense Amount:</label>
-            <input
-                type="number"
-                id="expenceamount"
-                min="0.01"
-                step="0.01"
-                required
-            >
-
-            <label for="description">Description:</label>
-            <input
-                type="text"
-                id="description"
-                placeholder="e.g., Lunch at Domino's"
-                required
-            >
-
-            <div id="aiCategoryHint" class="ai-hint" hidden></div>
-
-            <label for="category">Category:</label>
-            <select id="category">
-                <option value="auto">🧠 Auto (AI Suggests)</option>
-                <option value="Food">Food</option>
-                <option value="Fuel">Fuel</option>
-                <option value="Electricity">Electricity</option>
-                <option value="Movie">Movie</option>
-                <option value="Travel">Travel</option>
-                <option value="Groceries">Groceries</option>
-                <option value="Shopping">Shopping</option>
-                <option value="Health">Health</option>
-                <option value="Bills">Bills</option>
-                <option value="Other">Other</option>
-            </select>
-
-            <button type="submit" id="addExpenseBtn">Add Expense</button>
-        </form>
-    </section>
-
-    <!-- YOUR EXPENSES -->
-    <section class="section">
-        <h2>Your Expenses</h2>
-        <ul id="listOfExpence"></ul>
-        <p id="expenseMessage" class="message"></p>
-    </section>
-
-    <!-- AI SPENDING INSIGHTS -->
-    <section class="section">
-        <h2>🧠 AI Spending Insights</h2>
-        <p>Get an AI summary and saving tip based on your tracked expenses.</p>
-        <button type="button" id="getInsightsBtn">Get AI Insights</button>
-        <div id="aiInsightResult" class="ai-insight-box" hidden></div>
-    </section>
-
-    <!-- LEADERBOARD -->
-    <section class="section">
-        <h2>🏆 Expense Leaderboard</h2>
-        <p>See how your total expenses compare with other users.</p>
-        <button type="button" id="showLeaderboardBtn">Show Leaderboard</button>
-
-        <div id="leaderboardSection" hidden>
-            <table class="leaderboard-table">
-                <thead>
-                    <tr>
-                        <th>Rank</th>
-                        <th>User Name</th>
-                        <th>Total Expenses</th>
-                    </tr>
-                </thead>
-                <tbody id="leaderboardList"></tbody>
-            </table>
-            <p id="leaderboardMessage" class="message"></p>
-        </div>
-    </section>
+    </div>
 
     <!-- Axios -->
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 
     <!-- Dashboard JavaScript -->
     <script src="dashboard.js"></script>
-
 </body>
 
 </html>

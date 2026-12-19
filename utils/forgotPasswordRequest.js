@@ -1,5 +1,5 @@
 const { DataTypes } = require("sequelize");
-const sequelize = require("../database/db"); /
+const sequelize = require("../database/db"); 
 
 const ForgotPasswordRequest = sequelize.define("ForgotPasswordRequests", {
   id: {

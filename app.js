@@ -40,3 +40,16 @@ app.use("/api/payment", paymentRouter);
 // forgate passwrod routes
 app.use('/password', passwordRoutes);
 module.exports = app;
+
+
+// Import models
+const User = require("./utils/userutil");
+const Expense = require("./utils/expenseutil");
+const ForgotPasswordRequest = require("./utils/forgotPasswordRequest");
+
+// Associations
+User.hasMany(Expense, { foreignKey: "userId" });
+Expense.belongsTo(User, { foreignKey: "userId" });
+
+User.hasMany(ForgotPasswordRequest, { foreignKey: "userId" });
+ForgotPasswordRequest.belongsTo(User, { foreignKey: "userId" });
